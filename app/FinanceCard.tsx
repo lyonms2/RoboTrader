@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { db } from "@/lib/firebaseClient";
 import { P } from "@/lib/paths";
 import { GROUPS, compareCdi, dayBR, financeSummary, impliedCdiPct, irRate, tesouroOptions, type FinGroup, type FinRow, type Flow } from "@/lib/financeMath";
+import { mesesDaJanela, recebido12m, ritmo } from "@/lib/proventos";
 import type { AppConfig, FinanceDoc, FinItem, FinKind, WalletDoc } from "@/lib/types";
 import { INVEST_CAT, goalStatus, type Goal, accountBalance, accountsOf, addMonths, dirOf, investFlows, monthLabel, monthOf, newId, todayBR, type Account, type Gasto, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import GastosCard, { guardWrite, AccountForm, AccountsPanel, FixoForm, monthSnapshot, saveSetup, PayableForm } from "./GastosCard";
@@ -646,46 +647,45 @@ function CdiCard({ rows, fin }: { rows: FinRow[]; fin: FinanceDoc | null }) {
   );
 }
 
-// Proventos: quanto cada papel pagou por cota em 12 meses e o que isso daria com a quantidade atual
+// Proventos: estimativa do recebido em 12 meses (so depois da compra) e o ritmo normal de cada papel
 function Dividends({ rows, fin }: { rows: FinRow[]; fin: FinanceDoc | null }) {
   const [hover, setHover] = useState<number | null>(null);
-  const papers = rows.filter((r) => r.item.kind === "acao" && fin?.quotes?.[(r.item.ticker ?? "").toUpperCase()]);
+  const papers = rows.filter((r) => r.item.kind === "acao" && !r.item.ignore && fin?.quotes?.[(r.item.ticker ?? "").toUpperCase()]);
   if (!papers.length) return null;
-  const now = new Date();
-  // Ultimos 12 meses (data ex do provento), com a quantidade de hoje
-  const months = Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
-    return { key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""), year: d.getFullYear(), v: 0 };
-  });
+  const now = Date.now();
+  const months = mesesDaJanela(now).map((m) => ({
+    key: m, year: m.slice(0, 4), v: 0, label: new Date(`${m}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" }).replace(".", ""),
+  }));
   const list = papers.map((r) => {
     const q = fin!.quotes[(r.item.ticker ?? "").toUpperCase()];
-    const start = new Date(now.getFullYear(), now.getMonth() - 11, 1).getTime();
-    const last12 = q.divs.filter((d) => d.t >= start && d.t <= Date.now());
-    for (const d of last12) {
-      const dt = new Date(d.t);
-      const m = months.find((x) => x.key === `${dt.getFullYear()}-${dt.getMonth()}`);
-      if (m) m.v += d.v * (r.item.qty ?? 0);
-    }
-    const per = last12.reduce((s, d) => s + d.v, 0);
-    return { r, q, per, count: last12.length, last: q.divs[q.divs.length - 1] };
-  }).sort((a, b) => b.per * (b.r.item.qty ?? 0) - a.per * (a.r.item.qty ?? 0));
-  const paying = list.filter((x) => x.per > 0);
-  const none = list.filter((x) => !(x.per > 0)).map((x) => x.r.item.ticker);
+    const rt = ritmo(q.divs, now);
+    const got = recebido12m(q.divs, r.item.since, r.item.qty ?? 0, now);
+    for (const p of got?.list ?? []) { const m = months.find((x) => x.key === p.m); if (m) m.v += p.v; }
+    const past = q.divs.filter((d) => d.t <= now);
+    return { r, q, rt, got, last: past[past.length - 1] };
+  }).sort((a, b) => (b.got?.total ?? 0) - (a.got?.total ?? 0) || b.rt.normal * (b.r.item.qty ?? 0) - a.rt.normal * (a.r.item.qty ?? 0));
+  const paying = list.filter((x) => x.rt.ano > 0);
+  const none = list.filter((x) => !(x.rt.ano > 0)).map((x) => x.r.item.ticker);
+  const noDate = paying.filter((x) => !x.got).map((x) => x.r.item.ticker);
+  const odd = paying.filter((x) => x.rt.fora);
   const max = Math.max(...months.map((m) => m.v), 0);
-  const year = months.reduce((s, m) => s + m.v, 0);
+  const got = list.reduce((s, x) => s + (x.got?.total ?? 0), 0);
+  const normal = list.reduce((s, x) => s + x.rt.normal * (x.r.item.qty ?? 0), 0);
   const hov = hover !== null ? months[hover] : null;
+  const src = [...new Set(list.map((x) => x.q.src ?? "Yahoo Finance"))].join(", ");
+  const oldest = Math.min(...list.map((x) => x.q.at));
   return (
     <section className="card">
       <div className="card-head">
         <h2>Proventos</h2>
-        <span className="muted small">{brl(year)} em 12 meses com a quantidade de hoje - ~{brl(year / 12)}/mês</span>
+        <span className="muted small">{paying.length > noDate.length ? `cerca de ${brl(got)} em 12 meses, desde a compra${noDate.length ? ` (sem ${noDate.join(", ")})` : ""}` : "estimativa por papel"}</span>
       </div>
       {max > 0 && (
         <figure className="viz">
-          <figcaption className="small muted">Por mês (data com) {hov ? `- ${hov.label}/${hov.year}: ${brl(hov.v)}` : ""}</figcaption>
-          <div className="mbars" onMouseLeave={() => setHover(null)}>
+          <figcaption className="small muted">Por mês (data ex) {hov ? `- ${hov.label}/${hov.year}: ${brl(hov.v)}` : ""}</figcaption>
+          <div className="mbars" style={{ "--cols": months.length } as React.CSSProperties} onMouseLeave={() => setHover(null)}>
             {months.map((m, i) => (
-              <div key={m.key} className={`mbar${hover !== null && hover !== i ? " dim" : ""}`} onMouseEnter={() => setHover(i)} title={`${m.label}/${m.year}: ${brl(m.v)}`}>
+              <div key={m.key} className={`mbar${hover !== null && hover !== i ? " dim" : ""}`} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} title={`${m.label}/${m.year}: ${brl(m.v)}`}>
                 <span className="mbar-fill" style={{ height: `${max > 0 ? (m.v / max) * 100 : 0}%` }} />
                 <small>{m.label}</small>
               </div>
@@ -693,27 +693,34 @@ function Dividends({ rows, fin }: { rows: FinRow[]; fin: FinanceDoc | null }) {
           </div>
         </figure>
       )}
-      <div className="table-scroll">
+      {odd.map(({ r, rt }) => (
+        <p key={r.item.id} className="prov-odd small"><b>{r.item.ticker}: 12 meses fora do padrão.</b> Pagou {brl(rt.ano, 4)} por cota, {fmt(rt.vezes ?? 0, 1)} vezes a mediana
+          dos 3 anos anteriores ({brl(rt.mediana ?? 0, 4)}). Um valor assim pode não se repetir, então a renda esperada usa a mediana.</p>
+      ))}
+      {paying.length > 0 && <div className="table-scroll">
         <table className="stack divs">
-          <thead><tr><th>Papel</th><th>Por cota (12 m)</th><th>Dividend yield</th><th>Pagamentos</th><th>Último</th><th>Você receberia/ano</th></tr></thead>
+          <thead><tr><th>Papel</th><th>Por cota (12 m)</th><th>Sobre o preço de hoje</th><th>Última data ex</th><th>Recebido (estimado)</th><th>Ritmo normal por ano</th></tr></thead>
           <tbody>
-            {paying.map(({ r, per, count, last }) => (
+            {paying.map(({ r, q, rt, got: g, last }) => (
               <tr key={r.item.id}>
-                <td><b>{r.item.ticker}</b> <span className="tag">{r.kindLabel}</span><div className="muted small">{short(fin!.quotes[(r.item.ticker ?? "").toUpperCase()].name)}</div></td>
-                <td data-label="Por cota (12 m)">{per > 0 ? brl(per, 4) : "-"}</td>
-                <td data-label="Dividend yield">{r.yieldYear !== null ? pctS(r.yieldYear) : "-"}</td>
-                <td data-label="Pagamentos">{count}</td>
-                <td data-label="Último">{last ? <span className="cell">{new Date(last.t).toLocaleDateString("pt-BR")}<small className="muted">{brl(last.v, 4)} por cota</small></span> : "-"}</td>
-                <td data-label="Você receberia/ano"><b>{brl(per * (r.item.qty ?? 0))}</b></td>
+                <td><b>{r.item.ticker}</b> <span className="tag">{r.kindLabel}</span><div className="muted small">{short(q.name)}</div></td>
+                <td data-label="Por cota (12 m)">{brl(rt.ano, 4)}</td>
+                <td data-label="Sobre o preço de hoje">{pctS(rt.ano / q.price)}</td>
+                <td data-label="Última data ex">{last ? <span className="cell">{new Date(last.t).toLocaleDateString("pt-BR")}<small className="muted">{brl(last.v, 4)} por cota</small></span> : "-"}</td>
+                <td data-label="Recebido (estimado)">{g ? <span className="cell"><b>{brl(g.total)}</b><small className="muted">{g.pagamentos} {g.pagamentos === 1 ? "pagamento" : "pagamentos"}</small></span> : <span className="muted">falta a data da compra</span>}</td>
+                <td data-label="Ritmo normal por ano">{brl(rt.normal * (r.item.qty ?? 0))}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
+      {normal > 0 && <p className="small">No ritmo normal, com as quantidades de hoje: <b>{brl(normal)}</b> por ano, {brl(normal / 12)} por mês em média. É estimativa, não promessa.</p>}
+      {noDate.length > 0 && <p className="small">Para saber o que você já recebeu, informe a data da compra (toque no papel): <b>{noDate.join(", ")}</b>.</p>}
       {none.length > 0 && <p className="muted small">Sem proventos nos últimos 12 meses: {none.join(", ")}.</p>}
       <Note>
-        Proventos = dividendos + JCP, por data com (Yahoo Finance; JCP aparece bruto, antes dos 15% de IR). Dividend yield alto sozinho
-        não diz muito: muitas vezes vem de uma ação que caiu. Olhe a constância dos pagamentos ao longo dos anos.
+        Data ex é o primeiro dia em que quem compra já não recebe aquele provento; o dinheiro cai depois. Só conta o que tem data ex depois da
+        sua compra, com a quantidade de hoje: se você comprou aos poucos ou vendeu uma parte, o valor é aproximado. Soma dividendos, JCP e
+        rendimentos, antes de imposto. Fonte: {src}, {new Date(oldest).toLocaleDateString("pt-BR")}. Não é recomendação de investimento.
       </Note>
     </section>
   );

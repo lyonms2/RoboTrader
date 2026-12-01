@@ -127,4 +127,103 @@ const comSub = { ...card, subs: [{ id: 's', desc: 'Streaming', v: 29.9, cat: 'As
   };
   for (const [n, t] of Object.entries(cs)) eq('formato: ' + n, limpa(ler(t)), alvo); }
 
+// ---- texto e PDF (modelos ficticios)
+{ const T = require(D + '/faturaTexto.js');
+  const r = (t) => { const f = T.lerTexto(t.trim().split('\n')); return { f, l: f.linhas.map((x) => [x.d, x.desc, x.v, x.tipo, x.parc ?? null]), ok: F.prova(f.linhas, f.total).ok }; };
+  // A: data curta, valor no fim, pagamento negativo, proximas faturas no fim
+  const a = r(`
+BANCO MODELO S.A.
+Vencimento 10/12/2026
+Total desta fatura R$ 1.196,00
+Pagamento mínimo R$ 120,00
+Limite total R$ 5.000,00
+Pagamentos e créditos
+12/11 PAGAMENTO RECEBIDO -980,00
+25/11 ESTORNO LOJA -44,50
+Lançamentos: compras e saques
+20/11 MERCADO BOM 1.100,50
+14/09 LOJA ROUPAS 03/10 140,00
+Subtotal 1.240,50
+Compras parceladas - próximas faturas
+14/09 LOJA ROUPAS 04/10 140,00
+14/09 LOJA ROUPAS 05/10 140,00
+Opções de parcelamento
+10/12 12x de 120,00
+`);
+  eq('texto A', [a.l, a.f.total, a.f.venc, a.ok], [[['2026-11-12', 'PAGAMENTO RECEBIDO', 980, 'pagamento', null], ['2026-11-25', 'ESTORNO LOJA', 44.5, 'credito', null], ['2026-11-20', 'MERCADO BOM', 1100.5, 'compra', null], ['2026-09-14', 'LOJA ROUPAS', 140, 'compra', [3, 10]]], 1196, '2026-12-10', true]);
+  // B: "20 NOV", valor com R$ e sinal, total na linha de baixo, virada de ano
+  const b = r(`
+Olá, esta é a sua fatura de janeiro, no valor de
+R$ 190,40
+Data de vencimento: 08 JAN 2027
+TRANSAÇÕES DE 02 DEZ A 01 JAN
+28 DEZ Padaria Pão Quente R$ 18,40
+02 DEZ Livraria - Parcela 2/3 R$ 72,00
+15 DEZ App de transporte R$ 100,00
+10 DEZ Pagamento em 10 DEZ −R$ 300,00
+`);
+  eq('texto B', [b.l.map((x) => [x[0], x[2], x[3], x[4]]), b.f.total, b.f.venc, b.ok], [[['2026-12-28', 18.4, 'compra', null], ['2026-12-02', 72, 'compra', [2, 3]], ['2026-12-15', 100, 'compra', null], ['2026-12-10', 300, 'pagamento', null]], 190.4, '2027-01-08', true]);
+  // C: agrupada por dia, data sozinha
+  const c = r(`
+Vence em 05/12/2026
+Total a pagar
+R$ 77,30
+Movimentações
+20 de novembro de 2026
+Farmácia Central R$ 64,90
+Padaria R$ 2,40
+21 de novembro de 2026
+Café R$ 10,00
+Limite disponível
+R$ 4.000,00
+`);
+  eq('texto C', [c.l.map((x) => [x[0], x[1], x[2]]), c.ok], [[['2026-11-20', 'Farmácia Central', 64.9], ['2026-11-20', 'Padaria', 2.4], ['2026-11-21', 'Café', 10]], true]);
+  // D: data com ano, duas datas, dolar e real, C/D no fim, iof
+  const d = r(`
+Vencimento: 15/12/2026   Valor da fatura: R$ 265,12
+Despesas no exterior
+18/11/2026 19/11/2026 SOFTWARE INC US$ 20,00 R$ 110,00 D
+18/11/2026 19/11/2026 IOF COMPRA EXTERIOR 5,12 D
+Despesas no Brasil
+05/11/2026 06/11/2026 POSTO AVENIDA 180,00 D
+07/11/2026 07/11/2026 ESTORNO POSTO 30,00 C
+`);
+  eq('texto D', [d.l.map((x) => [x[0], x[1], x[2], x[3]]), d.ok], [[['2026-11-18', 'SOFTWARE INC', 110, 'compra'], ['2026-11-18', 'IOF COMPRA EXTERIOR', 5.12, 'encargo'], ['2026-11-05', 'POSTO AVENIDA', 180, 'compra'], ['2026-11-07', 'ESTORNO POSTO', 30, 'credito']], true]);
+  // E: descricao em duas linhas e valor embaixo
+  const e = r(`
+Vencimento 10/12/2026
+Total da fatura R$ 95,00
+Lançamentos
+20/11 LOJA DE NOME
+MUITO COMPRIDO 45,00
+21/11 OUTRA LOJA
+R$ 50,00
+`);
+  eq('texto E', [e.l.map((x) => [x[1], x[2]]), e.ok], [[['LOJA DE NOME MUITO COMPRIDO', 45], ['OUTRA LOJA', 50]], true]);
+  // F: valor ilegivel vira duvida e a soma nao bate (nunca grava calado)
+  const f = r(`
+Vencimento 10/12/2026
+Total desta fatura R$ 172,00
+Lançamentos
+16/11 LIVRARIA DO CENTRO 72,0O
+20/11 MERCADO 100,00
+`);
+  eq('texto F', [f.l.length, f.f.duvidas, f.ok, F.prova(f.f.linhas, f.f.total).dif], [1, ['16/11 LIVRARIA DO CENTRO 72,0O'], false, 72]);
+  // parcela longa: o ano certo
+  const g2 = r(`
+Vencimento 10/12/2026
+Total desta fatura R$ 50,00
+Lançamentos
+14/01 GELADEIRA 23/24 50,00
+`);
+  eq('ano da parcela longa', [g2.l[0][0], F.onde(card, FM, g2.f.linhas[0])], ['2025-01-14', { d: '2026-11-14' }]);
+  // duas colunas na mesma pagina
+  const w = []; const lin = (x, y, t) => { let cx = x; for (const s of t.split(' ')) { w.push({ p: 1, x: cx, y, w: s.length * 4, h: 8, s }); cx += s.length * 4 + 4; } };
+  lin(40, 20, 'Vencimento 10/12/2026 Total desta fatura R$ 210,00'); lin(40, 40, 'Lançamentos');
+  [['05/11 AAA LOJA 10,00', '20/11 DDD LOJA 40,00'], ['06/11 BBB LOJA 20,00', '21/11 EEE LOJA 50,00'], ['07/11 CCC LOJA 30,00', '22/11 FFF LOJA 60,00']].forEach(([x, y], i) => { lin(40, 60 + i * 14, x); lin(320, 60 + i * 14, y); });
+  const z = T.lerTexto(T.linhasDoPdf(w)); eq('duas colunas', [z.linhas.map((x) => x.v), F.prova(z.linhas, z.total).ok], [[10, 20, 30, 40, 50, 60], true]);
+  // relato sem dados
+  const rel = T.relato(['20/11 MERCADO BOM 1.100,50', 'Total desta fatura R$ 1.196,00', 'FULANO DE TAL 123.456.789-00'], a.f);
+  eq('relato nao tem dados', [/MERCADO|FULANO|1\.100|123|20\/11/.test(rel), /Total desta fatura R\$ 9\.999,99/.test(rel)], [false, true]); }
+
 console.log('fatura: ' + ok + ' certos, ' + bad + ' falhas'); process.exit(bad ? 1 : 0);

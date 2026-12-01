@@ -27,6 +27,7 @@ export function parcela(desc: string): { desc: string; parc?: [number, number] }
   }
   return { desc };
 }
+export const ehPagamento = (desc: string) => RE_PAG.test(plain(desc));
 export function tipoLinha(desc: string, entrou: boolean): LinhaTipo {
   const d = plain(desc);
   if (entrou && RE_PAG.test(d)) return "pagamento";

@@ -6,6 +6,7 @@ import { Check, FileUp, TriangleAlert } from "lucide-react";
 import { catLabel, decode, descKey, faturaMonth, guessBank, monthLabel, monthOf, newId, ofxBalance, parseCSV, parseOFX, plain, todayBR, addMonths,
   type GastosSetup, type MonthDoc, type Raw } from "@/lib/gastos";
 import { analisar, aplicar, fechamentoErrado, linhasDe, mesFatura, parcela, prova, sinalTrocado, sugestao, totalNoSite, type Fatura, type Linha, type Nova, type Pergunta, type Resposta } from "@/lib/fatura";
+import { lerTexto, linhasDoPdf, relato } from "@/lib/faturaTexto";
 import { saveBatch } from "./gastosShared";
 import { CatSelect } from "./GastosCard";
 import { ask, tell } from "./Dialog";
@@ -32,6 +33,14 @@ export default function FaturaImport({ months, setup, cardId, inicial, onDone }:
   const [inv, setInv] = useState(inicial ? sinalTrocado(inicial.raw) : false);
   const [fat, setFat] = useState<Fatura>({ ...vazia, banco: inicial?.banco ?? null });
   const [extra, setExtra] = useState<Linha[]>([]); // linhas digitadas
+  const [texto, setTexto] = useState<string[]>([]); // linhas lidas do PDF ou coladas (para o relato do erro)
+  const [pdf, setPdf] = useState<ArrayBuffer | null>(null); // PDF esperando a senha
+  const [senha, setSenha] = useState("");
+  const [senhaErr, setSenhaErr] = useState(false);
+  const [colar, setColar] = useState<string | null>(null);
+  const [lendo, setLendo] = useState(false);
+  const [usadas, setUsadas] = useState<string[]>([]); // duvidas ja resolvidas
+  const [copiou, setCopiou] = useState(false);
   const [fmSel, setFm] = useState<string | null>(null);
   const [totalTxt, setTotalTxt] = useState("");
   const [err, setErr] = useState("");
@@ -61,14 +70,40 @@ export default function FaturaImport({ months, setup, cardId, inicial, onDone }:
   const faltam = (a?.perguntas ?? []).filter((p) => !resp[p.id]);
   const fecha = c && linhas.length ? fechamentoErrado(c, fm, linhas) : null;
 
-  const limpa = () => { setResp({}); setOff({}); setCats({}); setExtra([]); setAjuste(false); setPagOn(false); setFm(null); setFat(vazia); };
+  const limpa = () => { setResp({}); setOff({}); setCats({}); setExtra([]); setAjuste(false); setPagOn(false); setFm(null); setFat(vazia); setTexto([]); setUsadas([]); setCopiou(false); };
   const escolheCartao = (banco: string | null) => {
     const hit = banco && cards.find((x) => plain(x.name).includes(plain(banco)) || plain(banco).includes(plain(x.name)));
     if (hit && !cardId) setCard(hit.id);
   };
-  const onFile = async (f: File) => {
-    setErr(""); limpa(); setNome(f.name); setRaw([]); setTotalTxt("");
+  // PDF ou texto colado: leitor generico
+  const leTexto = (linhas: string[], arquivo: string) => {
+    const f = lerTexto(linhas, arquivo);
+    setTexto(linhas);
+    if (!f.linhas.length && !f.duvidas.length) return setErr("Não achei lançamentos neste texto. Se puder, use o OFX ou o CSV da fatura.");
+    setInv(false); setRaw([]); setFat(f);
+    setTotalTxt(f.total !== null ? fmt(f.total) : "");
+    escolheCartao(f.banco);
+  };
+  const lePdf = async (buf: ArrayBuffer, arquivo: string, s?: string) => {
+    setLendo(true); setErr("");
     try {
+      const { lerPdf, PdfSenha } = await import("./pdfText");
+      try {
+        const ws = await lerPdf(buf, s);
+        setPdf(null); setSenha(""); setSenhaErr(false);
+        if (ws.length < 20) setErr("Este PDF é uma imagem (escaneado): não dá para ler o texto. Use o OFX ou o CSV, ou cole o texto da fatura.");
+        else leTexto(linhasDoPdf(ws), arquivo);
+      } catch (e) {
+        if (!(e instanceof PdfSenha)) throw e;
+        setPdf(buf); setSenhaErr(!!s); setSenha("");
+      }
+    } catch (e) { setErr(`Não consegui abrir o PDF: ${String((e as Error).message ?? e)}`); }
+    setLendo(false);
+  };
+  const onFile = async (f: File) => {
+    setErr(""); limpa(); setNome(f.name); setRaw([]); setTotalTxt(""); setPdf(null); setColar(null);
+    try {
+      if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return await lePdf(await f.arrayBuffer(), f.name);
       const text = decode(await f.arrayBuffer());
       const banco = guessBank(text, f.name);
       const ofx = /<OFX>|OFXHEADER/i.test(text);
@@ -112,11 +147,24 @@ export default function FaturaImport({ months, setup, cardId, inicial, onDone }:
       <div className="fi-arq">
         <label className="fi-drop">
           <FileUp size={26} aria-hidden="true" />
-          <b>OFX ou CSV da fatura</b>
+          <b>PDF, OFX ou CSV da fatura</b>
           <span>O arquivo é lido aqui no seu aparelho. Nada é enviado.</span>
-          <span className="ui-btn primary">{nome ? "Trocar arquivo" : "Escolher arquivo"}</span>
-          <input type="file" accept=".ofx,.csv,.txt,.qfx" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void onFile(f); }} />
+          <span className="ui-btn primary">{lendo ? "Lendo..." : nome ? "Trocar arquivo" : "Escolher arquivo"}</span>
+          <input type="file" accept=".pdf,.ofx,.csv,.txt,.qfx,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void onFile(f); }} />
         </label>
+        {colar === null ? <Button variant="link" size="sm" className="fi-colar" onClick={() => setColar("")}>ou colar o texto da fatura</Button> : (
+          <div className="fi-cola">
+            <label>Texto da fatura<textarea value={colar} rows={6} placeholder="No PDF ou no app do banco: selecione tudo, copie e cole aqui" onChange={(e) => setColar(e.target.value)} /></label>
+            <div className="fi-nav"><Button onClick={() => setColar(null)}>Cancelar</Button><Button variant="primary" disabled={!colar.trim()} onClick={() => { setErr(""); limpa(); setNome("texto colado"); leTexto(colar.split(/\r?\n/), ""); setColar(null); }}>Ler o texto</Button></div>
+          </div>
+        )}
+        {pdf && (
+          <form className="fi-cola" onSubmit={(e) => { e.preventDefault(); if (senha) void lePdf(pdf, nome, senha); }}>
+            <label>{senhaErr ? "Senha errada. Tente de novo:" : "Este PDF tem senha (muitos bancos usam o começo do CPF)"}<input type="password" value={senha} autoComplete="off" onChange={(e) => setSenha(e.target.value)} autoFocus /></label>
+            <Button type="submit" variant="primary" disabled={!senha || lendo}>{lendo ? "Abrindo..." : "Abrir"}</Button>
+            <p className="pl-note">A senha só é usada aqui no aparelho e não fica guardada.</p>
+          </form>
+        )}
         {err && <p className="fi-err">{err}</p>}
         {linhas.length > 0 && c && <>
           <div><h3>Confira o cabeçalho</h3><p className="pl-note">{nome} · {linhas.length} {linhas.length === 1 ? "linha lida" : "linhas lidas"}{fat.banco ? ` · ${fat.banco}` : ""}</p></div>
@@ -125,9 +173,12 @@ export default function FaturaImport({ months, setup, cardId, inicial, onDone }:
             <label>Fatura de<select value={fm} onChange={(e) => { setFm(e.target.value); setResp({}); }}>{Array.from({ length: 19 }, (_, i) => addMonths(fm, 6 - i)).map((m) => <option key={m} value={m}>{monthLabel(m, true)}</option>)}</select></label>
             <label className="wide">Total que o banco cobra (R$)<input value={totalTxt} inputMode="decimal" placeholder="o total que aparece na fatura" onChange={(e) => setTotalTxt(e.target.value)} /></label>
           </div>
+          {texto.length > 0 && <p className="fi-info">Leitura {nome === "texto colado" ? "de texto" : "de PDF"} em teste: cada banco desenha de um jeito. Confira as linhas e a soma antes de importar.</p>}
           <Prova total={total} soma={somaFinal} dif={dif} bate={bate} />
           {raw.length > 0 && <Button variant="link" size="sm" onClick={() => { setInv(!inv); setResp({}); }}>compras e estornos trocados? inverter sinais</Button>}
+          {fat.duvidas.filter((x) => !usadas.includes(x)).map((x) => <Duvida key={x} t={x} fm={fm} venc={fat.venc} onLinha={(l) => { setExtra([...extra, l]); setUsadas([...usadas, x]); }} onFora={() => setUsadas([...usadas, x])} />)}
           {dif !== null && !bate && <Faltou dif={dif} onLinha={(l) => setExtra([...extra, l])} ajuste={ajuste} onAjuste={setAjuste} fm={fm} />}
+          {texto.length > 0 && !bate && <div><Button variant="link" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(relato(texto, fat)); setCopiou(true); } catch { await tell(relato(texto, fat)); } }}>{copiou ? "relato copiado" : "copiar relato do erro"}</Button><p className="pl-note">Só a forma das linhas, com letras e números trocados: sem valores, nomes nem datas. Envie para o suporte se quiser.</p></div>}
           {fecha && fecha !== c.closeDay && <p className="fi-info">Pelas datas, esta fatura fecha no dia {fecha}, e o cartão está cadastrado com o dia {c.closeDay}. As compras entram na fatura certa; para as próximas, confira o dia em &quot;alterar cartão&quot;.</p>}
           {a && a.ja.length > 0 && <p className="fi-info">{a.ja.length} {a.ja.length === 1 ? "linha já tinha sido importada e fica" : "linhas já tinham sido importadas e ficam"} como está.</p>}
           <Button variant="primary" block className="fi-next" onClick={() => setStep(q.length ? 2 : 3)}>Continuar</Button>
@@ -176,6 +227,30 @@ function Prova({ total, soma, dif, bate, novas, ligadas, ja }: { total: number |
       <div><span>Soma das linhas</span><b>{brl(soma)}</b></div>
       {bate ? <b className="fi-ok"><Check size={18} aria-hidden="true" /> Igual ao total do banco</b>
         : <b className="fi-no"><TriangleAlert size={18} aria-hidden="true" /> {total === null ? "Informe o total do banco para conferir a soma" : `${dif! > 0 ? "Faltam" : "Sobram"} ${brl(Math.abs(dif!))} em relação ao banco`}</b>}
+    </div>
+  );
+}
+
+// Linha que o leitor nao entendeu: a pessoa corrige e usa
+function Duvida({ t, fm, venc, onLinha, onFora }: { t: string; fm: string; venc: string | null; onLinha: (l: Linha) => void; onFora: () => void }) {
+  const m = t.match(/^(\d{1,2})[\/.](\d{1,2})/);
+  const fim = venc ?? `${fm}-28`;
+  const ano = Number(fim.slice(0, 4));
+  const di = m ? `${String(m[2]).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}` : "";
+  const [d, setD] = useState(di ? (`${ano}-${di}` <= fim ? `${ano}-${di}` : `${ano - 1}-${di}`) : `${addMonths(fm, -1)}-15`);
+  const v0 = t.match(/([\d.]+,\s?[\dOolI]{1,2})\s*\S*$/)?.[1].replace(/\s/g, "").replace(/[Oo]/g, "0").replace(/[lI]/g, "1") ?? "";
+  const [v, setV] = useState(v0);
+  const [desc, setDesc] = useState(t.replace(/^\S+\s*/, "").replace(/[\d.]+,\s?[\dOolI]{1,2}\s*\S*$/, "").trim());
+  const val = numero(v) ?? 0;
+  return (
+    <div className="fi-falta">
+      <b>Uma linha ficou em dúvida</b><code>{t}</code>
+      <div className="fi-form">
+        <label>Data<input type="date" value={d} onChange={(e) => setD(e.target.value)} /></label>
+        <label>Valor (R$)<input value={v} inputMode="decimal" onChange={(e) => setV(e.target.value)} /></label>
+        <label className="wide">Descrição<input value={desc} onChange={(e) => setDesc(e.target.value)} /></label>
+      </div>
+      <div className="fi-nav"><Button onClick={onFora}>Ignorar</Button><Button variant="primary" disabled={!desc.trim() || !d || !(val > 0)} onClick={() => { const p = parcela(desc.trim()); onLinha({ d, desc: p.desc, v: val, tipo: "compra", n: 0, ...(p.parc ? { parc: p.parc } : {}) }); }}>Usar esta linha</Button></div>
     </div>
   );
 }

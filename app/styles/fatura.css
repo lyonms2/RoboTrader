@@ -4,6 +4,10 @@
 label.fi-drop { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 18px; border: 1px dashed #4a5361; border-radius: var(--r-lg); color: var(--text); cursor: pointer; }
 .fi-drop svg { color: var(--accent); } .fi-drop b { font-size: 15px; } .fi-drop > span:not(.ui-btn) { font-size: var(--fs-sm); line-height: 1.45; color: var(--text-2); }
 .fi-drop input { position: absolute; opacity: 0; width: 1px; height: 1px; } .fi-drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fi-colar { align-self: center; min-height: 44px; }
+.fi-cola { display: flex; flex-direction: column; gap: var(--s-3); margin: 0; } .fi-cola label { gap: 6px; font-size: var(--fs-sm); color: var(--text-2); }
+.fi-cola textarea, .fi-cola input { width: 100%; max-width: none; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); } .fi-cola input { height: 48px; }
+.fi-falta code { font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; background: none; padding: 0; }
 .fi-err { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--neg-soft); color: #ff8f87; font-size: var(--fs-sm); }
 .fi-info { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--info-soft); color: #a9c8ff; font-size: var(--fs-sm); line-height: 1.45; }
 .fi-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); } .fi-form .wide { grid-column: 1 / -1; }

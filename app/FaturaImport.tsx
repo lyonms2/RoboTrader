@@ -188,8 +188,9 @@ export default function FaturaImport({ months, setup, cardId, inicial, onDone }:
       {a && linhas.length > 0 && <div className="fi-cols">
         {q.length > 0 && <section className="fi-perg">
           <div className="fi-h"><div><h3>{q.length} {q.length === 1 ? "coisa" : "coisas"} para responder</h3><p>A resposta mais provável já vem marcada. Nada é gravado antes de você confirmar.</p></div>
-            {faltam.length > 0 && <Button onClick={() => { setResp({ ...Object.fromEntries(faltam.map((p) => [p.id, sugestao(p)])), ...resp }); setStep(3); }}>Confirmar {faltam.length === 1 ? "a sugestão" : `as ${faltam.length} sugestões`}</Button>}</div>
-          {q.map((p) => <Item key={p.id} p={p} r={resp[p.id]} onR={(r) => setResp({ ...resp, [p.id]: r })} />)}
+            {faltam.length > 0 && <Button onClick={() => { setResp({ ...Object.fromEntries(faltam.map((p) => [p.id, sugestao(p, a.parcial)])), ...resp }); setStep(3); }}>Confirmar {faltam.length === 1 ? "a sugestão" : `as ${faltam.length} sugestões`}</Button>}</div>
+          {a.parcial && <p className="fi-aviso"><TriangleAlert size={18} aria-hidden="true" /> <span><b>Parece uma fatura parcial ou de outro cartão.</b> Boa parte do que você lançou em {c!.name} ({mesNome(fm)}) não está no arquivo. Confira o cartão e o mês antes; por isso, a resposta marcada é &quot;Manter&quot;.</span></p>}
+          {q.map((p) => <Item key={p.id} p={p} sug={sugestao(p, a.parcial)} r={resp[p.id]} onR={(r) => setResp({ ...resp, [p.id]: r })} />)}
           <div className="fi-nav"><Button onClick={() => setStep(1)}>Voltar</Button><Button variant="primary" disabled={faltam.length > 0} onClick={() => setStep(3)}>{faltam.length ? `Faltam ${faltam.length}` : "Continuar"}</Button></div>
         </section>}
         <section className="fi-novas">
@@ -282,7 +283,7 @@ const OPS: Record<Pergunta["kind"], { r: Resposta; t: string }[]> = {
   ausente: [{ r: "proxima", t: "Próxima fatura" }, { r: "manter", t: "Manter" }, { r: "apagar", t: "Apagar" }],
   subAusente: [{ r: "pular", t: "Não cobrou este mês" }, { r: "cancelar", t: "Cancelei" }, { r: "manter", t: "Manter" }],
 };
-function Item({ p, r, onR }: { p: Pergunta; r?: Resposta; onR: (r: Resposta) => void }) {
+function Item({ p, sug, r, onR }: { p: Pergunta; sug: Resposta; r?: Resposta; onR: (r: Resposta) => void }) {
   const l = "linha" in p ? p.linha : null;
   const ops = p.kind === "mesma" && p.difValor ? [{ r: "banco" as Resposta, t: `A mesma, ${brl(p.linha.v)}` }, { r: "meu" as Resposta, t: `A mesma, ${brl(p.g.v)}` }, { r: "outra" as Resposta, t: "São duas compras" }]
     : p.kind === "assinatura" && p.difValor ? [{ r: "novo" as Resposta, t: `É, e fica ${brl(p.linha.v)}` }, { r: "sim" as Resposta, t: "É, só este mês" }, { r: "outra" as Resposta, t: "É outra" }]
@@ -290,7 +291,6 @@ function Item({ p, r, onR }: { p: Pergunta; r?: Resposta; onR: (r: Resposta) => 
   const titulo = { mesma: "Você já tinha lançado", parcela: "Parcela prevista", assinatura: "Assinatura", ausente: "Não veio na fatura", subAusente: "Assinatura que não veio" }[p.kind];
   const meu = p.kind === "mesma" ? { s: `Seu lançamento, ${dm(p.g.d)}`, t: p.g.desc, v: p.g.v } : p.kind === "parcela" ? { s: `Última: ${p.base.parc![0]} de ${p.base.parc![1]} · ${catLabel(p.base.cat)}`, t: p.base.desc, v: p.base.v }
     : p.kind === "assinatura" ? { s: "Sua assinatura", t: p.sub.desc, v: p.v } : p.kind === "ausente" ? { s: `Seu lançamento, ${dm(p.g.d)}${p.g.parc ? ` · ${p.g.parc[0]} de ${p.g.parc[1]}` : ""}`, t: p.g.desc, v: p.g.v } : { s: "Sua assinatura", t: p.sub.desc, v: p.v };
-  const sug = sugestao(p);
   return (
     <article className={r ? "fi-q feito" : "fi-q"}>
       <small className="fi-k">{titulo}{r ? " · respondido" : ""}</small>

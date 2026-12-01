@@ -348,11 +348,13 @@ i.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; ma
 button.link { background: none; border: 0; color: var(--accent); padding: 0 0 0 8px; font: inherit; font-size: 12.5px; cursor: pointer; margin: 0; }
 .debt { border-top: 1px solid var(--line); padding: 10px 0 4px; }
 .debt p { margin: 6px 0; }
-.limit { position: relative; height: 8px; background: var(--bg); border-radius: 4px; margin: 8px 0 22px; }
-.limit-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--g-reserva); border-radius: 4px; }
+/* barra de 8 px com a legenda embaixo: a legenda ocupa as linhas que precisar e empurra o que vem depois */
+.limit { position: relative; padding-top: 8px; margin: 8px 0 12px; }
+.limit::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--bg); border-radius: 4px; }
+.limit-fill { position: absolute; left: 0; top: 0; height: 8px; background: var(--g-reserva); border-radius: 4px; }
 .limit-fill.high { background: var(--g-rendafixa); }
 .limit-fill.paid { background: var(--g-acoes); }
-.limit small { position: absolute; top: 11px; left: 0; white-space: nowrap; }
+.limit small { display: block; margin-top: 4px; line-height: 1.4; }
 @media (max-width: 600px) {
   .gastos .cat-sel { max-width: 170px; }
   .fin-form .cat-sel, .fin-form select { max-width: 100%; }
@@ -467,7 +469,6 @@ button.link { background: none; border: 0; color: var(--accent); padding: 0 0 0 
 .loan-actions .primary { padding: 6px 12px; font-size: 13px; }
 .loan-rows { width: 100%; font-size: 13px; }
 .loan-rows td, .loan-rows th { padding: 6px 6px; }
-.loan-body .limit small { white-space: normal; }
 @media (max-width: 600px) { .loan-rows td, .loan-rows th { padding: 6px 3px; } .loan-rows .sit + small { display: block; } }
 @media (max-width: 600px) { .loan-body .loan-actions { margin-top: 24px; } }
 .loan-panel { scroll-margin: 110px; }
@@ -819,8 +820,6 @@ input, select, textarea { max-width: 100%; }
 @media (max-width: 600px) {
   .mbars.twelve { gap: 2px; }
   .mbars.twelve small { font-size: 8.5px; letter-spacing: -.2px; }
-  .limit { margin-bottom: 38px; }
-  .limit small { white-space: normal; right: 0; line-height: 1.35; }
   .shop-prod form > label.grow, .shop-prod form > button { flex: 1 1 100%; }
 }
 

@@ -1,5 +1,5 @@
 import {
-  addMonths, cardStatus, categorize, dayIn, descKey, fatOf, faturaMonth, isCardCredit, monthOf, plain, subCharges, subValue,
+  addMonths, cardStatus, categorize, closeDateOf, dayIn, descKey, fatOf, faturaMonth, isCardCredit, monthOf, plain, subCharges, subValue, todayBR,
   type Card, type CardSub, type FatImport, type Gasto, type GastosSetup, type MonthDoc, type Raw,
 } from "./gastos";
 
@@ -277,6 +277,17 @@ export function desfazer(d: ImportFatura, months: Record<string, MonthDoc>) {
     out[m] = { items: [...items, ...d.prev.filter((x) => x.m === m).map((x) => x.g)] };
   }
   return out;
+}
+// Faturas que fecharam ha pouco e ainda nao foram importadas (do fechamento ate 5 dias depois do vencimento), em cartoes em uso
+export function fechadasSemImportar(setup: GastosSetup, months: Record<string, MonthDoc>, today = todayBR(), visto: string[] = setup.plan?.comum ?? []) {
+  return setup.cards.flatMap((c) => {
+    const open = faturaMonth(c, today), fm = addMonths(open, -1);
+    const due = dayIn(fm, c.dueDay), close = closeDateOf(c, fm);
+    if (close > today || dias(due, today) > 5 && due < today) return [];
+    const f = cardStatus(c, months, today).all.find((x) => x.m === fm);
+    if (!f || (setup.fatImports?.[c.id]?.fm ?? "") >= fm || visto.includes(`fat:${c.id}:${fm}`)) return [];
+    return [{ card: c, fm, v: f.v, due }];
+  });
 }
 // Total que o site passa a mostrar para a fatura (tem de ser o do banco)
 export const totalNoSite = (card: Card, fm: string, months: Record<string, MonthDoc>) => cents(cardStatus(card, months).all.find((f) => f.m === fm)?.v ?? 0);

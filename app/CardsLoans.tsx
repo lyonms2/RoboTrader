@@ -46,7 +46,9 @@ function CardsPart({ months, setup, invest, entry, setEntry, owed, com }: {
   months: Record<string, MonthDoc>; setup: GastosSetup; invest: FinItem[]; entry: CardsEntry; setEntry: (e: CardsEntry) => void; owed: number; com: Com;
 }) {
   const cards = setup.cards;
-  const [sel, setSel] = useState((entry.type === "card" || entry.type === "compra") && entry.id ? entry.id : cards[0]?.id ?? "");
+  // lembrete "a fatura fechou": abre o cartao certo ja na importacao (uma vez)
+  const [pedido] = useState(() => { try { const id = localStorage.getItem("cardImport"); localStorage.removeItem("cardImport"); return cards.some((c) => c.id === id) ? id : null; } catch { return null; } });
+  const [sel, setSel] = useState(pedido ? pedido : (entry.type === "card" || entry.type === "compra") && entry.id ? entry.id : cards[0]?.id ?? "");
   const card = cards.find((c) => c.id === sel) ?? cards[0];
   const st = card ? cardStatus(card, months) : null;
   const [fmSel, setFm] = useState<string | null>(() => (entry.type === "compra" && entry.d && card ? faturaMonth(card, entry.d) : null));
@@ -54,7 +56,7 @@ function CardsPart({ months, setup, invest, entry, setEntry, owed, com }: {
   // folhas: cadastrar/alterar cartao (vem tambem do "alterar" de outra tela) e nova compra
   const editing = entry.type === "card" ? (entry.id ?? "new") : null;
   const [buy, setBuy] = useState(false);
-  const [imp, setImp] = useState(false);
+  const [imp, setImp] = useState(!!pedido);
   const [impMsg, setImpMsg] = useState("");
   const closeEdit = () => setEntry({ type: "compra", id: null });
   const editCard = editing && editing !== "new" ? cards.find((c) => c.id === editing) : null;

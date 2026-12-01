@@ -62,6 +62,7 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
   const [feitos, setFeitos] = useState<string[]>([]);
   const dados = data.dados.filter((x) => !feitos.includes(x.id));
   const responde = (x: Aviso, a: NonNullable<Aviso["acoes"]>[number]) => {
+    if (a.kind === "ir") { abreAviso(x); return; }
     setFeitos((l) => [...l, x.id]);
     if (a.kind === "comum") { grava({ ...plan, comum: [...new Set([...(plan?.comum ?? []), a.ref])] }); return; }
     const erro = (e: unknown) => { setFeitos((l) => l.filter((y) => y !== x.id)); void tell(`Não salvou: ${String(e)}`); };

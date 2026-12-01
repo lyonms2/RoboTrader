@@ -70,6 +70,10 @@
 
 .pl-alerta { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); line-height: 1.45; }
 
+.pl-resp { display: flex; flex-direction: column; gap: 10px; padding: 14px; font-size: var(--fs-md); line-height: 1.4; } .pl-resp > div { display: flex; gap: var(--s-2); flex-wrap: wrap; } .pl-resp .ui-btn { height: 44px; }
+.ui-list > * + .pl-resp { border-top: 1px solid var(--line-soft); }
+.item-once { margin-top: var(--s-3); }
+
 /* passo a passo */
 .pl-steps { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .pl-steps li { display: flex; gap: 14px; padding: 14px var(--s-4); margin: 0; }

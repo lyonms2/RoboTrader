@@ -2,16 +2,19 @@
 // Junta os numeros das financas e separa por pergunta: agenda (Inicio), problemas, dados a arrumar e dicas (Meu plano)
 import { useMemo } from "react";
 import { buildAlerts, type SmartAlert } from "@/lib/alerts";
-import { accountBalance, fixoActive, fixoReajPending, investFlows, monthIncomes, monthOf, recvStatus, todayBR, type GastosSetup } from "@/lib/gastos";
+import { accountBalance, accountsStatus, fixoActive, fixoReajPending, investFlows, monthIncomes, monthOf, recvStatus, todayBR, type GastosSetup } from "@/lib/gastos";
 import { financeSummary } from "@/lib/financeMath";
-import { atrasos, base, pilares, problemas, projecao, type Destino, type Pilar, type PlanoIn, type Problema, type Projecao } from "@/lib/plano";
+import { atrasos, base, foraDoComum, pareceVale, pilares, problemas, projecao, type Destino, type Pilar, type PlanoIn, type Problema, type Projecao } from "@/lib/plano";
 import { budgetAlerts, reviewCount, upcoming } from "./gastosShared";
 import type { NetWorthDoc } from "@/lib/patrimonio";
 import type { Ctx } from "./OverviewBlocks";
 
 export type Money = Ctx & { nwHist: NetWorthDoc[] };
 // go/anchor: tela e bloco; open: ficha de investimento. d: data (ordena a agenda)
-export type Aviso = { id: string; who: string; tone: "warn" | "info"; text: string; go: Destino; anchor?: string; open?: string; d?: string; problema?: string };
+export type Aviso = { id: string; who: string; tone: "warn" | "info"; text: string; go: Destino; anchor?: string; open?: string; d?: string; problema?: string;
+  // resposta de um toque: vale = entrada de uso restrito; umavez = fora das medias; comum = fica como esta
+  acoes?: { label: string; kind: "vale" | "umavez" | "comum"; ref: string; m?: string }[];
+};
 export type PlanoData = {
   input: PlanoIn; pilares: Pilar[]; problemas: Problema[]; adiados: Problema[]; proj: Projecao; resumo: string;
   agenda: Aviso[]; dados: Aviso[]; dicas: Aviso[];
@@ -45,8 +48,10 @@ export function buildPlano(money: Money, plan: GastosSetup["plan"] = money.setup
   const acct = accountBalance(months, setup);
   const spend = money.spend?.value ?? cfg.monthlyCost ?? null;
   const s = financeSummary(cfg.finance ?? [], fin, wallet, spend ?? undefined, acct?.value, investFlows(months));
+  // saldo de conta restrita (vale) nao paga contas
+  const sumRestrito = accountsStatus(months, setup).rows.filter((r) => r.acc.restrita).reduce((t, r) => t + r.now, 0);
   const input: PlanoIn = {
-    months, setup, up, saldo: acct?.value ?? null, spend, reserve: s.reserve, reserveMeta: cfg.target?.reserveMonths,
+    months, setup, up, saldo: acct ? acct.value - sumRestrito : null, spend, reserve: s.reserve, reserveMeta: cfg.target?.reserveMonths,
     goalValue: (id) => { const g = (setup.goals ?? []).find((x) => x.id === id); return g?.inv ? s.rows.find((r) => r.item.id === g.inv && r.item.kind !== "bem")?.value ?? 0 : g?.saved ?? 0; },
     goalReserva: (id) => { const g = (setup.goals ?? []).find((x) => x.id === id); return !!g?.inv && !!(cfg.finance ?? []).find((x) => x.id === g.inv)?.reserva; },
   };
@@ -97,6 +102,12 @@ export function buildPlano(money: Money, plan: GastosSetup["plan"] = money.setup
     const dd = last ? Math.floor((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${last}T12:00:00Z`)) / 86_400_000) : 0;
     if (dd > 30) dados.push({ id: `chk:${it.id}:${m}`, who: "Cofrinho", tone: "info", text: `Confira o saldo de ${it.name} no app do banco (última conferência há ${dd} dias)`, go: "invest", open: it.id });
   }
+  for (const f of pareceVale(setup, plan?.comum))
+    dados.push({ id: `vale:${f.id}`, who: "Entrada", tone: "info", text: `${f.desc} só compra comida? Se sim, ela não deve contar para pagar contas`, go: "lanc", anchor: "mes-contas",
+      acoes: [{ label: "Só comida", kind: "vale", ref: f.id }, { label: "É dinheiro livre", kind: "comum", ref: `vale:${f.id}` }] });
+  for (const x of foraDoComum(months, setup, plan?.comum))
+    dados.push({ id: `unico:${x.g.id}`, who: "Média", tone: "info", text: `${x.g.desc.slice(0, 60)} (${brl(x.g.v)} em ${dm(x.g.d)}) pesa ${brl(x.pesa)} por mês na previsão. Foi só uma vez?`, go: "lanc",
+      acoes: [{ label: "Só uma vez", kind: "umavez", ref: x.g.id, m: x.m }, { label: "É comum", kind: "comum", ref: x.g.id }] });
   const dicas: Aviso[] = alerts.filter((x) => x.kind === "dica").map((x) => ({ id: x.id, who: x.who, tone: x.tone, text: x.text, go: x.fin, anchor: x.id.startsWith("orc-80:") ? "mes-orc" : undefined }));
 
   return { input, pilares: pil, problemas: probs, adiados: all.filter(adiado), proj, resumo: frase(pil, at.certos.length, base(months)), agenda, dados, dicas };

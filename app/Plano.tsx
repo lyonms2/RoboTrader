@@ -2,10 +2,10 @@
 // Meu plano: como estou (5 pilares), o que corrigir e arrumar os dados. Visual da amostra aprovada em 01/12/2026
 import { useState, type ReactNode } from "react";
 import { CheckCircle2, FileWarning, Lightbulb } from "lucide-react";
-import { todayBR, type GastosSetup } from "@/lib/gastos";
+import { USO_VALE, todayBR, type GastosSetup } from "@/lib/gastos";
 import { FAIXAS, type Destino, type Pilar, type Problema } from "@/lib/plano";
 import { isReadOnly } from "@/lib/paths";
-import { saveSetup } from "./gastosShared";
+import { saveMonth, saveSetup } from "./gastosShared";
 import { tell } from "./Dialog";
 import { ancora, usePlano, type Aviso, type Money } from "./planoData";
 import PlanoPassos from "./PlanoPassos";
@@ -44,6 +44,17 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
     const hoje = todayBR();
     const s = Object.fromEntries(Object.entries(next).filter(([, d]) => d > hoje));
     grava({ ...plan, snooze: s });
+  };
+  // resposta de um toque em "Arrumar os dados": some na hora e grava depois
+  const [feitos, setFeitos] = useState<string[]>([]);
+  const dados = data.dados.filter((x) => !feitos.includes(x.id));
+  const responde = (x: Aviso, a: NonNullable<Aviso["acoes"]>[number]) => {
+    setFeitos((l) => [...l, x.id]);
+    if (a.kind === "comum") { grava({ ...plan, comum: [...new Set([...(plan?.comum ?? []), a.ref])] }); return; }
+    const erro = (e: unknown) => { setFeitos((l) => l.filter((y) => y !== x.id)); void tell(`Não salvou: ${String(e)}`); };
+    void (async () => (a.kind === "vale"
+      ? saveSetup({ fixos: money.setup.fixos.map((f) => (f.id === a.ref ? { ...f, uso: USO_VALE } : f)) })
+      : saveMonth(a.m!, (money.months[a.m!]?.items ?? []).map((g) => (g.id === a.ref ? { ...g, umaVez: true } : g)))))().catch(erro);
   };
   const ate = (dias: number) => new Date(Date.parse(`${todayBR()}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
   const fechaAdiar = (dias: number) => { if (adiar) gravaSnooze({ ...(plan?.snooze ?? {}), [adiar.id]: ate(dias) }); setAdiar(null); };
@@ -104,8 +115,10 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
           <PlanoPassos data={data} plan={plan} onPlan={ro ? undefined : grava} />
         </div>
         <div className="pl-col c">
-          <Section id="pl-dados" title="Arrumar os dados" count={data.dados.length}>
-            {data.dados.length ? <List>{data.dados.map((x) => linha(x, <FileWarning size={18} />, "info"))}</List>
+          <Section id="pl-dados" title="Arrumar os dados" count={dados.length}>
+            {dados.length ? <List>{dados.map((x) => (x.acoes ? (
+                <div key={x.id} className="pl-resp"><span>{x.text}</span>{!ro && <div>{x.acoes.map((a) => <Button key={a.label} size="sm" onClick={() => responde(x, a)}>{a.label}</Button>)}</div>}</div>
+              ) : linha(x, <FileWarning size={18} />, "info")))}</List>
               : <Card><p className="home-empty"><CheckCircle2 size={16} aria-hidden="true" /> Os dados estão em dia.</p></Card>}
             <p className="pl-note">Não é problema de dinheiro: só deixa os números mais certos.</p>
           </Section>

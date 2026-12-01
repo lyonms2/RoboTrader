@@ -10,7 +10,7 @@ import { CardPayForm } from "./CardsLoans";
 import { RecvSelect, linkRecv, receive } from "./Receivables";
 import {
   catLabel, CATS_GASTO, CATS_NEUTRO, CATS_RECEITA, addMonths, avgMonthly, categorize, dayIn, decode, descKey, faturaMonth, monthLabel,
-  dirOf, monthIncomes, fixoValue, budgetSpent, splitGasto, parcelSiblings, accountMoves, RECV_BACK_CAT, RECV_OUT_CAT, monthBills, monthOf, monthReceipts, newId, recvFixes, plain, parcOf, parseCSV, parseOFX,  summarize, tipoOfCat, todayBR,
+  USO_VALE, dirOf, monthIncomes, fixoValue, budgetSpent, splitGasto, parcelSiblings, accountMoves, RECV_BACK_CAT, RECV_OUT_CAT, monthBills, monthOf, monthReceipts, newId, recvFixes, plain, parcOf, parseCSV, parseOFX,  summarize, tipoOfCat, todayBR,
   type Bill, type Card, type CustomCat, type Fixo, type Gasto, type GastosSetup, type Loan, type MonthDoc, type Raw, type Tipo,
 } from "@/lib/gastos";
 import { ask, askText, tell } from "./Dialog";
@@ -638,6 +638,8 @@ function ItemSheet({ g, m, months, setup, invest, onCat, onAcc, onInv, onPayCard
             : <Button icon={<Split size={16} aria-hidden="true" />} onClick={() => setMode("split")}>Dividir</Button>}
           <Button variant="danger" icon={<Trash2 size={16} aria-hidden="true" />} onClick={() => void onRemove()}>Apagar</Button>
         </div>
+        {g.tipo !== "neutro" && !g.sub && <label className="check small item-once"><input type="checkbox" checked={!!g.umaVez} onChange={(e) => void saveMonth(m, items.map((x) => (x.id === g.id ? { ...x, umaVez: e.target.checked || undefined } : x)))} />
+          Foi só uma vez: conta no mês, mas fica fora das médias e previsões</label>}
       </>}
       {mode === "edit" && <EditItem g={g} m={m} months={months} setup={setup} onDone={() => setMode("")} />}
       {mode === "split" && <SplitForm g={g} m={m} items={items} onDone={() => setMode("")} />}
@@ -1102,17 +1104,19 @@ export function AccountForm({ acc, canRemove, onSave, onCancel, onRemove }: {
   // abre com o dia em que o saldo foi conferido; digitou outro saldo, a data vai para hoje
   const [at, setAt] = useState(acc?.at ?? todayBR());
   const [noSt, setNoSt] = useState(!!acc?.noStatement);
+  const [restr, setRestr] = useState(!!acc?.restrita);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     const t = bal.trim();
-    const { balance: _b, at: _a, noStatement: _n, ...rest } = acc ?? { id: newId(), name: "" };
-    onSave({ ...rest, id: acc?.id ?? newId(), name: name.trim(), ...(noSt ? { noStatement: true } : t ? { balance: num(t.replace(/\u2212/g, "-")), at } : {}) });
+    const { balance: _b, at: _a, noStatement: _n, restrita: _r, ...rest } = acc ?? { id: newId(), name: "" };
+    onSave({ ...rest, id: acc?.id ?? newId(), name: name.trim(), ...(restr ? { restrita: true } : {}), ...(noSt ? { noStatement: true } : t ? { balance: num(t.replace(/\u2212/g, "-")), at } : {}) });
   };
   return (
     <form className="row wrapline acct-form" onSubmit={submit}>
       <label>Conta<input value={name} onChange={(e) => setName(e.target.value)} placeholder="PicPay, Nubank..." /></label>
       <label className="check"><input type="checkbox" checked={noSt} onChange={(e) => setNoSt(e.target.checked)} /> Conta sem extrato (você não importa o extrato dela)</label>
+      <label className="check"><input type="checkbox" checked={restr} onChange={(e) => setRestr(e.target.checked)} /> É vale-alimentação ou refeição (o saldo não paga contas)</label>
       {!noSt && <>
       <label>Saldo no app do banco (R$)<input value={bal} inputMode="decimal" onChange={(e) => { setBal(e.target.value); setAt(todayBR()); }} placeholder="ex.: 1.250,00" /></label>
       <label>No fim do dia<input type="date" value={at} onChange={(e) => setAt(e.target.value)} /></label>
@@ -1590,6 +1594,7 @@ export function FixoForm({ setup, fixo, onDone, entrada }: { setup: GastosSetup;
   const [dia, setDia] = useState(String(fixo?.dia ?? 10));
   const [cat, setCat] = useState<string | null>(fixo?.cat ?? null);
   const [varia, setVaria] = useState(!!fixo?.varia);
+  const [vale, setVale] = useState(!!fixo?.uso?.length); // vale-alimentacao: nao paga contas
   const [reaj, setReaj] = useState(fixo?.reaj ?? 0);
   const [steps, setSteps] = useState(fixo?.steps ?? []);
   const [start, setStart] = useState(fixo ? fixo.start ?? "" : cur); // novo fixo comeca neste mes
@@ -1612,11 +1617,11 @@ export function FixoForm({ setup, fixo, onDone, entrada }: { setup: GastosSetup;
     }
     st.sort((x, y) => x.from.localeCompare(y.from));
     if (start && end && end < start) { setErr("O mês de fim e antes do início."); return; }
-    const { steps: _s, varia: _v, reaj: _r, start: _a, end: _b, ...rest } = fixo ?? ({} as Partial<Fixo>);
-    void _s; void _v; void _r; void _a; void _b;
+    const { steps: _s, varia: _v, reaj: _r, start: _a, end: _b, uso: _u, ...rest } = fixo ?? ({} as Partial<Fixo>);
+    void _s; void _v; void _r; void _a; void _b; void _u;
     const f: Fixo = { ...rest, id: fixo?.id ?? newId(), desc: desc.trim(), v: base, cat: finalCat, dia: Math.max(1, Math.min(31, Math.round(num(dia)) || 1)),
       ...(st.length ? { steps: st } : {}), ...(varia ? { varia: true } : {}), ...(reaj ? { reaj } : {}),
-      ...(start ? { start } : {}), ...(end ? { end } : {}), ...(isIn ? { entrada: true } : {}) };
+      ...(start ? { start } : {}), ...(end ? { end } : {}), ...(isIn ? { entrada: true } : {}), ...(isIn && vale ? { uso: fixo?.uso?.length ? fixo.uso : USO_VALE } : {}) };
     setBusy(true); setErr("");
     try {
       await saveSetup({ fixos: setup.fixos.some((x) => x.id === f.id) ? setup.fixos.map((x) => (x.id === f.id ? f : x)) : [...setup.fixos, f] });
@@ -1669,6 +1674,8 @@ export function FixoForm({ setup, fixo, onDone, entrada }: { setup: GastosSetup;
       </div>
       <label className="check small"><input type="checkbox" checked={varia} onChange={(e) => setVaria(e.target.checked)} />
         O valor muda todo mês (luz, água, gás): a previsão usa a média dos últimos 3 pagamentos</label>
+      {isIn && <label className="check small"><input type="checkbox" checked={vale} onChange={(e) => setVale(e.target.checked)} />
+        Só compra comida (vale-alimentação ou refeição): não conta para pagar contas</label>}
       {hist.length > 1 && (
         <p className="small muted">Valores: {hist.map((x, i) => (
           <span key={x.from || "base"}>{i ? ", " : ""}{x.from ? `desde ${monthLabel(x.from)}` : "antes"} {brl(x.v)}

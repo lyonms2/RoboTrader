@@ -26,6 +26,7 @@ export type Gasto = {
   splitId?: string; // parte de um lancamento dividido (todas as partes tem o mesmo id)
   splitOrig?: Gasto; // na primeira parte: o lancamento original, para desfazer
   sub?: string; // cobranca de assinatura do cartao (gerada a partir de Card.subs; nao fica gravada no mes)
+  umaVez?: boolean; // gasto ou entrada fora do comum (aconteceu uma vez so): conta no mes, mas nao nas medias e previsoes
   by?: string; // pago por outra pessoa (id da conta com ela em "A receber"): e seu gasto, mas nao saiu da sua conta; abate o que ela te deve
 };
 // Conta bancaria: saldo conferido numa data (ancora). O saldo em qualquer outro dia sai dos lancamentos
@@ -34,6 +35,7 @@ export type Account = {
   // Conta sem extrato (ex.: conta da esposa usada para pagar contas): comeca do zero, recebe as transferencias e
   // os gastos lancados nela saem do saldo. O que sobra e o "a discriminar"
   noStatement?: boolean;
+  restrita?: boolean; // so compra algumas coisas (vale-alimentacao): o saldo nao paga contas
 };
 export type MonthDoc = { items: Gasto[] };
 // Assinatura no cartao. v = valor inicial; steps = novo valor a partir de um mes (faturas antigas nao mudam); end = ultimo mes cobrado
@@ -83,8 +85,11 @@ export type Fixo = {
   notIds?: string[]; // lancamentos que voce disse "nao e este" (nao contam como pagamento deste fixo)
   // conta a pagar avulsa (uma vez so, ex.: boleto, conserto): start = end = mes do vencimento, due = data do vencimento
   once?: boolean; due?: string;
+  uso?: string[]; // entrada de uso restrito (vale-alimentacao): so compra nestas categorias, nao paga contas
   entrada?: boolean; // entrada fixa: dinheiro que entra todo mes (aluguel recebido, salario...), reconhecida pelas entradas do extrato
 };
+// Categorias do vale-alimentacao/refeicao (padrao do uso restrito)
+export const USO_VALE = ["Mercado", "Alimentacao"];
 // O fixo existe neste mes?
 export const fixoActive = (f: Fixo, m: string) => (!f.start || m >= f.start) && (!f.end || m <= f.end);
 // Meta de economia: acompanha o saldo de um investimento (inv) ou um valor guardado informado a mao (saved)
@@ -101,8 +106,8 @@ export type GastosSetup = {
   dismissed?: Record<string, string>; // avisos dispensados: id -> mes (AAAA-MM) em que vale
   budgets?: Record<string, number>; // orcamento por categoria: limite de gasto por mes (R$)
   goals?: Goal[]; // metas de economia
-  // Meu plano: ordem e passos pulados e problemas adiados (id -> AAAA-MM-DD)
-  plan?: { order?: string[]; skip?: string[]; snooze?: Record<string, string> };
+  // Meu plano: ordem e passos pulados problemas adiados (id -> AAAA-MM-DD) e o que ja foi respondido como comum
+  plan?: { order?: string[]; skip?: string[]; snooze?: Record<string, string>; comum?: string[] };
 };
 export const EMPTY_SETUP: GastosSetup = { cards: [], loans: [], fixos: [], rules: {} };
 
@@ -430,8 +435,10 @@ export function avgMonthly(months: Record<string, MonthDoc>, current = monthOf(t
   // so meses com saidas da conta (compras no cartao sozinhas nao contam: elas entram quando a fatura e paga)
   const keys = Object.keys(months).filter((m) => m < current && summarize(months[m].items, { m, months }).gastos > 0).sort().slice(-3);
   if (!keys.length) return null;
-  return { value: keys.reduce((s, m) => s + summarize(months[m].items, { m, months }).gastos, 0) / keys.length, months: keys.length };
+  return { value: keys.reduce((s, m) => s + summarize(months[m].items, { m, months }).gastos - umaVezDe(months[m].items, "gasto"), 0) / keys.length, months: keys.length };
 }
+// Total marcado como "foi so uma vez" na conta (fica fora das medias)
+export const umaVezDe = (items: Gasto[], tipo: "gasto" | "receita") => items.reduce((t, g) => t + (g.umaVez && !g.card && g.tipo === tipo ? g.v : 0), 0);
 
 // Valor do fixo num mes (considera os reajustes)
 export function fixoValue(f: Fixo, m: string) {

@@ -1,5 +1,5 @@
 import {
-  CARD_PAY_CAT, RECV_OUT_CAT, TRANSFER_CAT, addMonths, billActive, budgetSpent, cardStatus, catLabel, dayIn, dirOf, faturaMonth, fixoActive, fixoExpected, fixoValue,
+  CARD_PAY_CAT, RECV_OUT_CAT, TRANSFER_CAT, accIdOf, accountsOf, addMonths, descKey, umaVezDe, billActive, budgetSpent, cardStatus, catLabel, dayIn, dirOf, faturaMonth, fixoActive, fixoExpected, fixoValue,
   goalStatus, isCardCredit, loanStatus, monthBills, monthDiff, monthIncomes, monthLabel, monthOf, recvStatus, subCharges, summarize, todayBR,
   type Gasto, type GastosSetup, type MonthDoc,
 } from "./gastos";
@@ -51,7 +51,10 @@ const daysIn = (m: string) => Number(dayIn(m, 31).slice(8, 10));
 // Ultimos 3 meses fechados com entradas E saidas da conta (mes so com um dos lados nao diz nada sobre a sobra)
 export function base(months: Record<string, MonthDoc>) {
   const cur = monthOf(todayBR());
-  const l = Object.keys(months).filter((m) => m < cur).sort().map((m) => ({ m, s: summarize(months[m].items, { m, months }) }))
+  const l = Object.keys(months).filter((m) => m < cur).sort().map((m) => {
+      const s = summarize(months[m].items, { m, months });
+      return { m, s: { ...s, gastos: s.gastos - umaVezDe(months[m].items, "gasto"), receitas: s.receitas - umaVezDe(months[m].items, "receita") } };
+    })
     .filter((x) => x.s.gastos > 0 && x.s.receitas > 0).slice(-3);
   const renda = mean(l.map((x) => x.s.receitas)), gastos = mean(l.map((x) => x.s.gastos));
   return { ok: l.length >= FAIXAS.minMeses, n: l.length, meses: l.map((x) => x.m), renda, gastos, sobra: renda - gastos };
@@ -86,10 +89,16 @@ export function atrasos(a: Pick<PlanoIn, "months" | "up">) {
 }
 
 // Lancado na conta com data depois de hoje (ainda nao esta no saldo). Transferencia entre contas suas nao muda o total
-function futuros(months: Record<string, MonthDoc>, ate: string) {
-  const today = todayBR();
-  return Object.values(months).flatMap((md) => md.items).filter((g) => g.d > today && g.d <= ate && !g.card && !g.by && g.cat !== TRANSFER_CAT);
+function futuros(months: Record<string, MonthDoc>, setup: GastosSetup, ate: string) {
+  const today = todayBR(), restr = naRestrita(setup);
+  return Object.values(months).flatMap((md) => md.items).filter((g) => g.d > today && g.d <= ate && !g.card && !g.by && g.cat !== TRANSFER_CAT && !restr(g));
 }
+// Conta de uso restrito (vale-alimentacao): o que passa por ela nao paga nem recebe conta nenhuma
+function naRestrita(setup: GastosSetup) {
+  const accs = accountsOf(setup), ids = new Set(accs.filter((x) => x.restrita).map((x) => x.id));
+  return (g: Gasto) => { const id = ids.size ? accIdOf(g, accs) : null; return !!id && ids.has(id); };
+}
+const usoDe = (setup: GastosSetup, ref: string) => setup.fixos.find((f) => f.id === ref)?.uso;
 
 // Saldo dia a dia na janela: contas atrasadas saem hoje; entradas fixas previstas contam no dia em que costumam cair
 export function janela(a: Pick<PlanoIn, "months" | "setup" | "up" | "saldo">) {
@@ -97,8 +106,8 @@ export function janela(a: Pick<PlanoIn, "months" | "setup" | "up" | "saldo">) {
   const dv = new Set(atrasos(a).duvida);
   const outs = a.up.filter((p) => p.d <= limit && !dv.has(p) && !p.sug).map((p) => ({ d: p.late ? today : p.d, v: -p.v, desc: p.desc }));
   const ins = [m, addMonths(m, 1)].flatMap((mm) => monthIncomes(mm, a.months[mm]?.items ?? [], a.setup, a.months))
-    .filter((b) => !b.paid && b.d >= today && b.d <= limit).map((b) => ({ d: b.d, v: b.v, desc: b.desc }));
-  for (const g of futuros(a.months, limit)) (dirOf(g) < 0 ? outs : ins).push({ d: g.d, v: dirOf(g) * g.v, desc: g.desc });
+    .filter((b) => !b.paid && b.d >= today && b.d <= limit && !usoDe(a.setup, b.ref)?.length).map((b) => ({ d: b.d, v: b.v, desc: b.desc }));
+  for (const g of futuros(a.months, a.setup, limit)) (dirOf(g) < 0 ? outs : ins).push({ d: g.d, v: dirOf(g) * g.v, desc: g.desc });
   let bal = a.saldo ?? 0, min = bal, minD = today;
   for (const e of [...outs, ...ins].sort((x, y) => x.d.localeCompare(y.d) || y.v - x.v)) { bal += e.v; if (bal < min - 0.004) { min = bal; minD = e.d; } }
   return { sai: -sum(outs.map((x) => x.v)), entra: sum(ins.map((x) => x.v)), fim: bal, min, minD, n: outs.length };
@@ -181,23 +190,31 @@ function resto(months: Record<string, MonthDoc>, setup: GastosSetup, meses: stri
   const salario = setup.fixos.some((f) => f.entrada && f.cat === "Salario" && fixoActive(f, monthOf(todayBR())));
   const loanIds = new Set(setup.loans.map((l) => l.id)), recvIds = new Set((setup.recvs ?? []).map((r) => r.id)), fixoIds = new Set(fixos.map((f) => f.id));
   const recvG = new Set((setup.recvs ?? []).flatMap((r) => recvStatus(r, months).rows.flatMap((x) => (x.g ? [x.g.id] : []))));
-  const ins: number[] = [], outs: number[] = [];
+  const ins: number[] = [], outs: number[] = [], vales: Record<string, number[]> = {}, porCat: Record<string, number>[] = [], itens: { m: string; g: Gasto }[] = [];
+  const restr = naRestrita(setup), comUso = setup.fixos.filter((f) => f.entrada && f.uso?.length);
   for (const m of meses) {
     const items = months[m]?.items ?? [];
     const pagos = new Set(monthBills(m, items, s2, months).flatMap((b) => [b.paid?.id, b.sug?.id]).filter(Boolean) as string[]);
-    const veio = new Set(monthIncomes(m, items, s2, months).flatMap((b) => (b.paid ? [b.paid.id] : [])));
+    const inc = monthIncomes(m, items, s2, months);
+    const veio = new Set(inc.flatMap((b) => (b.paid ? [b.paid.id] : [])));
+    // vale recebido em conta comum (na conta restrita ele ja esta separado)
+    for (const f of comUso) { const p = inc.find((b) => b.ref === f.id)?.paid; (vales[f.id] ??= []).push(p && !restr(p) ? p.v : 0); }
+    const cat: Record<string, number> = {};
     const loan = (g: Gasto) => (g.ref && loanIds.has(g.ref)) || (g.cat === "Emprestimos" && setup.loans.some((l) => Math.abs(l.parcela - g.v) <= l.parcela * 0.05));
     let i = 0, o = 0;
     for (const g of items) {
-      if (g.card || g.by) continue;
+      if (g.card || g.by || g.umaVez || restr(g)) continue;
       const ref = !!g.ref && fixoIds.has(g.ref);
       if (g.tipo === "receita") { if (!veio.has(g.id) && !ref && !(g.ref && recvIds.has(g.ref)) && !recvG.has(g.id) && !(salario && g.cat === "Salario")) i += g.v; }
-      else if (g.tipo === "gasto" && g.cat !== CARD_PAY_CAT && !pagos.has(g.id) && !ref && !loan(g)) o += g.v;
+      else if (g.tipo === "gasto" && g.cat !== CARD_PAY_CAT && !pagos.has(g.id) && !ref && !loan(g)) { o += g.v; cat[g.cat] = (cat[g.cat] ?? 0) + g.v; itens.push({ m, g }); }
     }
-    ins.push(i); outs.push(o);
+    ins.push(i); outs.push(o); porCat.push(cat);
   }
   // entradas: o menor entre media e mediana (um 13o ou venda isolada nao vira renda de todo mes)
-  return { entra: Math.min(mean(ins), median(ins)), sai: mean(outs) };
+  // vale: so o que costuma chegar e virar compra nas categorias dele (o resto nao ajuda a pagar conta)
+  const gastoEm = (uso: string[]) => mean(porCat.map((c) => sum(uso.map((u) => c[u] ?? 0))));
+  const vale = comUso.map((f) => ({ f, v: Math.min(mean(vales[f.id] ?? []), gastoEm(f.uso!)) }));
+  return { entra: Math.min(mean(ins), median(ins)), sai: mean(outs), vale, itens };
 }
 
 export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12, ese: ESe = {}): Projecao {
@@ -213,13 +230,15 @@ export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12,
   const loans = setup.loans.map((l) => ({ l, st: loanStatus(l, today, { months, setup }) }));
   const recvs = (setup.recvs ?? []).filter((x) => x.kind !== "conta").map((x) => ({ r: x, st: recvStatus(x, months, today) }));
   const esperado = (f: GastosSetup["fixos"][number], m: string) => (f.varia ? fixoExpected(f, cur, months) : fixoValue(f, m));
+  // compra no cartao marcada como "foi so uma vez": fora da media das faturas
+  const unicas = (c: GastosSetup["cards"][number], m: string) => sum(Object.values(months).flatMap((md) => md.items).filter((g) => g.umaVez && g.card === c.id && g.tipo === "gasto" && faturaMonth(c, g.d) === m).map((g) => g.v));
   // por cartao: media das 3 ultimas faturas fechadas (desde a primeira acompanhada; mes sem fatura conta zero)
   const cards = setup.cards.map((c) => {
     const all = cardStatus(c, months, today).all;
     const open = faturaMonth(c, today);
     const firstF = all[0]?.m ?? "";
     const fechadas = [0, 1, 2, 3, 4].map((k) => addMonths(open, -1 - k)).filter((m) => firstF && m >= firstF).slice(0, 3);
-    return { c, all, open, media: mean(fechadas.map((m) => Math.max(0, all.find((f) => f.m === m)?.v ?? 0))) };
+    return { c, all, open, media: mean(fechadas.map((m) => Math.max(0, (all.find((f) => f.m === m)?.v ?? 0) - unicas(c, m)))) };
   });
   const subsFut = (c: GastosSetup["cards"][number], m: string, open: string) => (m > open ? sum(subCharges(c, m).filter((g) => faturaMonth(c, g.d) === m).map((g) => g.v)) : 0);
 
@@ -230,8 +249,13 @@ export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12,
     const L: Linha[] = [], marcos: string[] = [];
     const add = (id: string, label: string, v: number) => { const c = cents(v); if (Math.abs(c) >= 0.01) L.push({ id, label, v: c }); };
     // entradas
-    if (k === 0) for (const x of monthIncomes(m, itemsCur, setup, months)) { if (!x.paid) add(`in:${x.ref}`, x.desc, x.v); }
-    else for (const f of setup.fixos) if (f.entrada && fixoActive(f, m)) add(`in:${f.id}`, f.desc, esperado(f, m));
+    const incCur = k === 0 ? monthIncomes(m, itemsCur, setup, months) : [];
+    for (const { f, v } of r.vale) {
+      if (!fixoActive(f, m) || (k === 0 && incCur.find((x) => x.ref === f.id)?.paid)) continue;
+      add(`vale:${f.id}`, `${f.desc} (o que vira compra)`, k === 0 ? v * resta : v);
+    }
+    if (k === 0) for (const x of incCur) { if (!x.paid && !usoDe(setup, x.ref)?.length) add(`in:${x.ref}`, x.desc, x.v); }
+    else for (const f of setup.fixos) if (f.entrada && !f.uso?.length && fixoActive(f, m)) add(`in:${f.id}`, f.desc, esperado(f, m));
     for (const { r: x, st } of recvs) for (const row of st.rows) if (row.m === m && row.status === "aberta") add(`recv:${x.id}`, `${x.name} (a receber)`, x.parcela);
     add("in", "Outras entradas (média)", k === 0 ? Math.max(0, r.entra - jaEntrou) : r.entra);
     // fixos fora do cartao (os do cartao entram pela fatura)
@@ -254,7 +278,7 @@ export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12,
     }
     // no mes atual: o que ja foi lancado para os proximos dias entra pelo valor lancado e sai da media do dia a dia
     if (k === 0) {
-      const fut = futuros(months, dayIn(m, 31));
+      const fut = futuros(months, setup, dayIn(m, 31));
       add("fut", "Já lançado para os próximos dias", sum(fut.map((g) => dirOf(g) * g.v)));
       add("dia", "Dia a dia (média)", -Math.max(0, r.sai * resta - resto({ [m]: { items: fut } }, setup, [m]).sai));
     } else add("dia", "Dia a dia (média)", -r.sai);
@@ -276,10 +300,24 @@ export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12,
     `Médias de ${b.meses.map((m) => monthLabel(m)).join(", ")}.`,
     "Fatura: o maior entre o que já está comprometido e a média das últimas 3 fechadas.",
     "O que você guarda ou investe não entra como gasto.",
+    ...(r.vale.length ? [`${r.vale.map((x) => x.f.desc).join(" e ")} não paga contas: entra só até o que costuma virar compra nas categorias permitidas.`] : []),
     ...(setup.fixos.some((f) => f.entrada) ? [] : ["Sem entrada fixa cadastrada: usamos a média do que entrou."]),
   ];
   return { ok: true, meses, premissas, ...(alerta ? { alerta } : {}) };
 }
+// Gasto grande que aparece num mes so e pesa na media do dia a dia: o membro diz se foi uma vez so ou se e comum
+export function foraDoComum(months: Record<string, MonthDoc>, setup: GastosSetup, comum: string[] = setup.plan?.comum ?? []) {
+  const b = base(months);
+  if (!b.ok) return [];
+  const { itens } = resto(months, setup, b.meses);
+  return itens.filter(({ m, g }) => g.v >= 300 && g.v >= b.gastos * 0.2 && !comum.includes(g.id)
+    && !itens.some((o) => o.m !== m && descKey(o.g.desc) === descKey(g.desc) && o.g.v >= g.v * 0.5))
+    .sort((x, y) => y.g.v - x.g.v).slice(0, 3).map(({ m, g }) => ({ m, g, pesa: g.v / b.n }));
+}
+// Entrada fixa com cara de vale e sem uso marcado
+export const pareceVale = (setup: GastosSetup, comum: string[] = setup.plan?.comum ?? []) =>
+  setup.fixos.filter((f) => f.entrada && !f.uso?.length && fixoActive(f, monthOf(todayBR())) && !comum.includes(`vale:${f.id}`) && /\bvale\b|refei|aliment|\bv[ar]\b|\bticket\b/i.test(f.desc));
+
 // Primeiro mes que fecha no vermelho e o pior deles
 export function vermelho(p: Projecao) {
   const neg = p.meses.filter((x) => x.fim < -0.5);

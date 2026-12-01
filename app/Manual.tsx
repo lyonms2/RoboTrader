@@ -197,6 +197,21 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Toque num mês para ver a conta: entradas, contas fixas, parcelas, faturas e o dia a dia (média dos 3 últimos meses).",
       "\"E se eu gastar menos?\" e \"E uma parcela nova?\" simulam a mudança. O traço claro é a previsão sem a simulação, e nada é gravado.",
     ], tips: ["É uma estimativa. Se aparecer o aviso amarelo, as entradas cadastradas estão acima do que entrou de verdade: confira as entradas fixas."] },
+    { title: "Deixar o plano do meu jeito", steps: [
+      "Em Meu plano, abra \"Do meu jeito\".",
+      "Meses de reserva: 3, 6, 9, 12 ou outro número. Depende da pessoa: renda que varia costuma pedir mais meses.",
+      "Quanto quero que sobre por mês, qual dívida vem primeiro (maior juro, menor saldo ou maior parcela) e a folga que fica na conta.",
+    ], tips: ["A meta da reserva é a mesma da Alocação alvo: mudou numa tela, muda na outra."] },
+    { title: "Vale-alimentação e gastos que foram só uma vez", steps: [
+      "Vale: na entrada fixa, marque \"Só compra comida\". Se ele cai numa conta própria, marque também na conta \"É vale-alimentação ou refeição\". Assim ele não conta para pagar contas.",
+      "Gasto fora do comum (conserto, viagem): toque no lançamento e marque \"Foi só uma vez\". Ele continua no mês, mas sai das médias e da previsão.",
+      "Meu plano também pergunta sozinho, em \"Arrumar os dados\": responda com um toque.",
+    ] },
+    { title: "Ver o fechamento do mês", steps: [
+      "Nos primeiros dias do mês, o Início mostra \"Novembro fechou\". Em Meu plano, o botão \"Fechamento\" fica sempre no topo.",
+      "Mostra quanto sobrou, o que subiu e caiu contra a sua média, o que mudou no patrimônio e quanto sobrou mês a mês.",
+      "Use as setas para ver os meses anteriores.",
+    ] },
     { title: "Seguir (ou mudar) o passo a passo", steps: [
       "A ordem sugerida é: pôr as contas em dia, a dívida mais cara, a reserva, as metas e investir na sua alocação.",
       "Cada passo mostra o mês previsto e quanto vai por mês. \"Não cabe\" quer dizer que a meta passa do prazo.",

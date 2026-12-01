@@ -110,6 +110,7 @@ export type GastosSetup = {
   // reservaMeses, sobraAlvo (fracao da renda), divida (qual vem primeiro) e folga (R$ que fica na conta): opcoes de cada pessoa
   plan?: { order?: string[]; skip?: string[]; snooze?: Record<string, string>; comum?: string[];
     inicio?: string[]; // primeiros passos: os que a pessoa disse que nao tem ("fim" = escondeu)
+    fechado?: string; // AAAA-MM: ultimo fechamento de mes ja visto
     reservaMeses?: number; sobraAlvo?: number; divida?: "juros" | "saldo" | "parcela"; folga?: number };
 };
 export const EMPTY_SETUP: GastosSetup = { cards: [], loans: [], fixos: [], rules: {} };

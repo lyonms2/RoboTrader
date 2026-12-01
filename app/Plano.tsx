@@ -2,8 +2,8 @@
 // Meu plano: como estou (5 pilares), o que corrigir e arrumar os dados. Visual da amostra aprovada em 01/12/2026
 import { doc, setDoc } from "firebase/firestore";
 import { useState, type ReactNode } from "react";
-import { CheckCircle2, FileWarning, Lightbulb } from "lucide-react";
-import { USO_VALE, todayBR, type GastosSetup } from "@/lib/gastos";
+import { CalendarCheck, CheckCircle2, FileWarning, Lightbulb } from "lucide-react";
+import { USO_VALE, monthLabel, todayBR, type GastosSetup } from "@/lib/gastos";
 import { FAIXAS, type Destino, type Pilar, type Problema } from "@/lib/plano";
 import { P, isReadOnly } from "@/lib/paths";
 import { db } from "@/lib/firebaseClient";
@@ -12,6 +12,8 @@ import { tell } from "./Dialog";
 import { ancora, usePlano, type Aviso, type Money } from "./planoData";
 import PlanoOpcoes, { ReservaMeses } from "./PlanoOpcoes";
 import PlanoPassos from "./PlanoPassos";
+import FechamentoSheet from "./Fechamento";
+import { mesesFechados } from "@/lib/fechamento";
 import PlanoProj from "./PlanoProj";
 import { EST, valorDe } from "./PlanoCard";
 import { Badge, Button, Card, Fold, List, ListRow, Section, Sheet } from "./ui";
@@ -36,6 +38,8 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
   const [adiar, setAdiar] = useState<Problema | null>(null);
   const [mes, setMes] = useState<string | null>(null);
   const ro = isReadOnly();
+  const [fx, setFx] = useState<string | null>(null);
+  const fechados = mesesFechados(money.months);
 
   const grava = (next: NonNullable<GastosSetup["plan"]>) => {
     const antes = local;
@@ -76,7 +80,8 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
 
   return (
     <div className="pl">
-      <header className="pl-head"><h1>Meu plano</h1><p>{data.resumo}</p></header>
+      <header className="pl-head"><h1>Meu plano</h1><p>{data.resumo}</p>
+        {fechados[0] && <Button size="sm" icon={<CalendarCheck size={16} aria-hidden="true" />} onClick={() => setFx(fechados[0])}>Fechamento de {monthLabel(fechados[0], true).split(" de ")[0].toLowerCase()}</Button>}</header>
 
       <Section title="Situação" info={<>Cada pilar lê os números que você já tem no site. As faixas são do site, não são norma oficial. Toque num pilar para ver a conta.</>}
         action="toque para ver a conta">
@@ -146,6 +151,7 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
           <p className="pl-note">{regra(pil.id, plan?.sobraAlvo)} Faixas do site, não são norma oficial.</p>
         </>}
       </Sheet>
+      <FechamentoSheet money={money} mes={fx} onMes={setFx} onClose={() => setFx(null)} />
       <Sheet open={!!adiar} onClose={() => setAdiar(null)} title="Adiar até quando?">
         {adiar && <><p className="pl-sh-f">{adiar.titulo}</p>
           <div className="pl-adiar">{[7, 15, 30].map((d) => <Button key={d} block onClick={() => fechaAdiar(d)}>{d} dias (até {fmtDia(ate(d))})</Button>)}</div></>}

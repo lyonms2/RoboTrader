@@ -109,6 +109,23 @@
 .pl-conta dd.pos { color: var(--pos); } .pl-conta dd.neg { color: var(--neg); }
 .pl-adiar { display: flex; flex-direction: column; gap: var(--s-2); }
 
+/* fechamento do mes */
+.pl-head .ui-btn { margin-top: var(--s-3); height: 44px; }
+.fx-aviso { display: flex; align-items: center; background: var(--surface); border: 1px solid #3a2a12; border-radius: var(--r-lg); overflow: hidden; }
+.fx-aviso > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); margin: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 56px; }
+.fx-aviso > button:first-child:hover { background: var(--surface-2); } .fx-aviso svg { flex: none; } .fx-aviso button > svg:first-child { color: var(--accent); }
+.fx-aviso span { flex: 1; min-width: 0; } .fx-aviso b, .fx-aviso small { display: block; } .fx-aviso b { font-size: var(--fs-md); font-weight: 600; } .fx-aviso small { font-size: var(--fs-xs); color: var(--text-3); margin-top: 2px; }
+.fx-aviso .ui-btn.icon { width: 44px; height: 44px; border: 0; background: transparent; }
+.fx { display: flex; flex-direction: column; gap: var(--s-5); } .fx h3 { margin: 0 0 6px; font-size: var(--fs-md); font-weight: 700; color: var(--text); } .fx h3::before { content: none; }
+.fx-nav { display: flex; justify-content: space-between; align-items: center; } .fx-nav .ui-btn.icon { width: 44px; height: 44px; }
+.fx-top { text-align: center; display: flex; flex-direction: column; gap: 2px; } .fx-top span:first-child { font-size: var(--fs-sm); color: var(--text-3); } .fx-top small { font-size: var(--fs-sm); color: var(--text-2); }
+.fx-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); } .fx-two .ui-stat { background: var(--surface-2); }
+.fx-olhar { padding: 14px var(--s-4); border-radius: var(--r-md); background: var(--surface-2); } .fx-olhar ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-2); }
+.fx-var dt { display: flex; align-items: center; gap: 6px; } .fx-var dt svg { flex: none; } .fx-var .neg { color: var(--neg); } .fx-var .pos { color: var(--pos); } .fx .pl-conta.mini > div { padding: 6px 0; }
+.fx-evol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; } .fx-evol li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; font-size: var(--fs-sm); color: var(--text-2); margin: 0; }
+.fx-evol i { height: 10px; background: var(--line); border-radius: var(--r-pill); overflow: hidden; } .fx-evol em { display: block; height: 100%; width: max(3px, calc(var(--p) * 100%)); background: #4a7fd0; border-radius: inherit; } .fx-evol em.neg { background: var(--neg); }
+.fx-evol b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .fx-evol b.neg { color: var(--neg); } .fx-evol .on { color: var(--text); font-weight: 700; } .fx-evol .on em:not(.neg) { background: var(--accent); }
+
 /* primeiros passos (Inicio) */
 .pp { display: flex; flex-direction: column; gap: var(--s-3); border-color: #3a2a12; }
 .pp-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); } .pp-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 700; } .pp-head h2::before { content: none; }

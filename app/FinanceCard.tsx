@@ -15,11 +15,12 @@ import Note from "./Note";
 import { BalanceEq, FinBar } from "./OverviewBlocks";
 export { NetWorthBlock } from "./OverviewBlocks";
 import ExportData from "./ExportData";
+import ExtratoB3, { ExtratoInfo, useProventos } from "./ExtratoB3";
 import ShoppingList from "./ShoppingList";
 import Allocation from "./Allocation";
 import { useShowCrypto } from "./cryptoPref";
 import { Badge, Button, Card as UiCard, EmptyState, Fold, InfoTip, List, ListRow, Money, Progress, Section, Segmented, Sheet, Stat, Stats } from "./ui";
-import { Bitcoin, CalendarClock, CreditCard, House, Landmark, PiggyBank, Plus, RefreshCw, UserRound } from "lucide-react";
+import { Bitcoin, CalendarClock, CreditCard, FileUp, House, Landmark, PiggyBank, Plus, RefreshCw, UserRound } from "lucide-react";
 // membro: dados em users/{uid}/ (o dono exporta tambem as operacoes manuais)
 const isMemberBase = () => P("").startsWith("users/");
 // Resumo = ver como esta; Lancamentos = unico lugar onde o dinheiro se move; Contas e bens = unico lugar com saldos e cadastros
@@ -183,7 +184,7 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
   if (sub === "cards" || sub === "loans" || sub === "recv") return <>{nav}<CardsLoans key={sub} part={sub} months={months} setup={setup} invest={items} entry={cardsEntry} setEntry={setCardsEntry} />{entrySheet}</>;
   if (sub === "invest") return (
     <>{nav}<InvestPart items={items} rows={rows} fin={fin} months={months} reserve={s.reserve} reserveMonths={s.reserveMonths}
-      setup={setup} onQuotes={onQuotes} onCheck={saveItem}
+      setup={setup} onQuotes={onQuotes} onCheck={saveItem} onExtrato={onChanged}
       alloc={<Allocation byGroup={s.byGroup} reserve={s.reserve} monthlySpend={spend?.value ?? cfg.monthlyCost ?? null} target={cfg.target} reservaMeses={setup.plan?.reservaMeses} showCrypto={showCrypto} onSave={saveTarget} />} edit={invEdit} setEdit={setInvEdit} bemEdit={bemEdit} setBemEdit={setBemEdit} bensTotal={s.bens} onSave={upsert} onRemove={remove} onLanc={() => setSub("lanc")} />{entrySheet}</>
   );
   if (sub === "lanc") return <>{nav}<GastosCard months={months} setup={setup} invest={items} onBens={() => setSub("bens")} onCard={(id) => goEdit("card", id)} onFixo={(id, kind) => setEntry({ type: kind, id })}
@@ -230,13 +231,15 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
 }
 
 // ---------- sub-aba Investimentos: cadastro, carteira, aportes/resgates e proventos ----------
-function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, onQuotes, onCheck, alloc, edit, setEdit, bemEdit, setBemEdit, bensTotal, onSave, onRemove, onLanc }: {
+function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, onQuotes, onCheck, onExtrato, alloc, edit, setEdit, bemEdit, setBemEdit, bensTotal, onSave, onRemove, onLanc }: {
   items: FinItem[]; rows: FinRow[]; fin: FinanceDoc | null; months: Record<string, MonthDoc>;
-  setup: GastosSetup; reserve: number; reserveMonths: number | null; onQuotes?: () => Promise<void>; onCheck: (it: FinItem) => Promise<void>; alloc: React.ReactNode;
+  setup: GastosSetup; reserve: number; reserveMonths: number | null; onQuotes?: () => Promise<void>; onCheck: (it: FinItem) => Promise<void>; onExtrato: () => void; alloc: React.ReactNode;
   edit: string | null | undefined; setEdit: (id: string | null | undefined) => void;
   bemEdit: string | null | undefined; setBemEdit: (id: string | null | undefined) => void; bensTotal: number;
   onSave: (it: FinItem) => void; onRemove: (it: FinItem) => void; onLanc: () => void;
 }) {
+  const provs = useProventos();
+  const [b3, setB3] = useState(false);
   const panel = useRef<HTMLElement>(null);
   useEffect(() => { if (edit !== undefined) panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [edit]);
   const bemPanel = useRef<HTMLDivElement>(null);
@@ -276,6 +279,7 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
     <div className="pat-part">
       <div className="pat-inv-acts">
         <Button variant="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setEdit(null)}>Investimento</Button>
+        <Button size="sm" icon={<FileUp size={15} aria-hidden="true" />} onClick={() => setB3(true)}>Importar extrato da B3</Button>
         {onQuotes && <Button size="sm" icon={<RefreshCw size={15} aria-hidden="true" />} disabled={qBusy} title="Ações, FIIs, Tesouro, CDI, IPCA e dólar"
           onClick={async () => { setQBusy(true); try { await onQuotes(); } finally { setQBusy(false); } }}>{qBusy ? "Atualizando..." : "Atualizar cotações"}</Button>}
         {fin && <span className="mes-line">cotações de {new Date(fin.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
@@ -324,6 +328,10 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
           <ItemForm key={`${edit ?? "novo"}-${cur?.balanceAt ?? ""}-${cur?.cdiPct ?? ""}`} initial={cur} fin={fin} onSave={onSave} onCancel={() => setEdit(undefined)} />
           {cur && <Button variant="danger" size="sm" className="pay-remove" onClick={() => onRemove(cur)}>Remover este investimento</Button>}
         </div>}
+      </Sheet>
+
+      <Sheet open={b3} onClose={() => setB3(false)} title="Importar extrato da B3" width={640}>
+        {b3 && <ExtratoB3 dados={provs} items={items} onDone={(t) => { setB3(false); if (t) { void tell(t); onExtrato(); } }} />}
       </Sheet>
 
       <CdiCard rows={rows} fin={fin} />
@@ -384,6 +392,7 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
       </section>
       </Fold>
 
+      <ExtratoInfo dados={provs} items={items} />
       <Dividends rows={rows} fin={fin} />
 
       <Fold id="metas" title="Metas" count={(setup.goals ?? []).length || undefined} countTone="neutral"><GoalsCard setup={setup} rows={rows} /></Fold>

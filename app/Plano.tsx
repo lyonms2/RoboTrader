@@ -2,14 +2,15 @@
 // Meu plano: como estou (5 pilares), o que corrigir e arrumar os dados. Visual da amostra aprovada em 01/12/2026
 import { useState, type ReactNode } from "react";
 import { CheckCircle2, FileWarning, Lightbulb } from "lucide-react";
-import { monthLabel, todayBR } from "@/lib/gastos";
+import { todayBR } from "@/lib/gastos";
 import { FAIXAS, type Destino, type Pilar, type Problema } from "@/lib/plano";
 import { isReadOnly } from "@/lib/paths";
 import { saveSetup } from "./gastosShared";
 import { tell } from "./Dialog";
 import { ancora, usePlano, type Aviso, type Money } from "./planoData";
+import PlanoProj from "./PlanoProj";
 import { EST, valorDe } from "./PlanoCard";
-import { Badge, Button, Card, Fold, List, ListRow, Section, Sheet, brl } from "./ui";
+import { Badge, Button, Card, Fold, List, ListRow, Section, Sheet } from "./ui";
 
 export type Ir = (go: Exclude<Destino, "plano">, opt?: { open?: string; anchor?: string }) => void;
 const p100 = (v: number) => `${Math.round(v * 100)}%`;
@@ -45,10 +46,11 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
   const ate = (dias: number) => new Date(Date.parse(`${todayBR()}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
   const fechaAdiar = (dias: number) => { if (adiar) gravaSnooze({ ...(plan?.snooze ?? {}), [adiar.id]: ate(dias) }); setAdiar(null); };
   const volta = (id: string) => { const s = { ...(plan?.snooze ?? {}) }; delete s[id]; gravaSnooze(s); };
-  const abre = (p: Problema) => (p.go === "plano" ? setMes(p.open ?? null) : onGo(p.go, { anchor: ancora(p) }));
+  const verMes = (m?: string) => { if (m) setMes(m); rola("pl-proj"); };
+  const abre = (p: Problema) => (p.go === "plano" ? verMes(p.open) : onGo(p.go, { anchor: ancora(p) }));
   const abreAviso = (x: Aviso) => x.go !== "plano" && onGo(x.go, { open: x.open, anchor: x.anchor });
   const linha = (x: Aviso, icon: ReactNode, tone: "info" | "warn") => <ListRow key={x.id} icon={icon} iconTone={tone} title={x.text} sub={x.who} onClick={() => abreAviso(x)} />;
-  const projMes = mes ? data.proj.meses.find((x) => x.m === mes) : undefined;
+  const rola = (id: string) => { const el = document.getElementById(id); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80 }); };
 
   return (
     <div className="pl">
@@ -96,7 +98,8 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
         </div>
 
         <div className="pl-col">
-          <Section title="Arrumar os dados" count={data.dados.length}>
+          <PlanoProj data={data} sel={mes} onSel={setMes} onDados={() => rola("pl-dados")} />
+          <Section id="pl-dados" title="Arrumar os dados" count={data.dados.length}>
             {data.dados.length ? <List>{data.dados.map((x) => linha(x, <FileWarning size={18} />, "info"))}</List>
               : <Card><p className="home-empty"><CheckCircle2 size={16} aria-hidden="true" /> Os dados estão em dia.</p></Card>}
             <p className="pl-note">Não é problema de dinheiro: só deixa os números mais certos.</p>
@@ -117,16 +120,6 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
       <Sheet open={!!adiar} onClose={() => setAdiar(null)} title="Adiar até quando?">
         {adiar && <><p className="pl-sh-f">{adiar.titulo}</p>
           <div className="pl-adiar">{[7, 15, 30].map((d) => <Button key={d} block onClick={() => fechaAdiar(d)}>{d} dias (até {fmtDia(ate(d))})</Button>)}</div></>}
-      </Sheet>
-      <Sheet open={!!projMes} onClose={() => setMes(null)} title={projMes ? monthLabel(projMes.m, true) : undefined}>
-        {projMes && <>
-          <dl className="pl-conta">
-            <div><dt>Saldo no começo</dt><dd>{brl(projMes.ini)}</dd></div>
-            {projMes.linhas.map((l) => <div key={l.id}><dt>{l.label}</dt><dd className={l.v > 0 ? "pos" : undefined}>{l.v > 0 ? "+" : ""}{brl(l.v)}</dd></div>)}
-            <div className="tot"><dt>Fecha com</dt><dd className={projMes.fim < 0 ? "neg" : undefined}>{brl(projMes.fim)}</dd></div>
-          </dl>
-          <p className="pl-note">{data.proj.premissas.join(" ")}</p>
-        </>}
       </Sheet>
     </div>
   );

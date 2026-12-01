@@ -1,6 +1,6 @@
 import {
   CARD_PAY_CAT, RECV_OUT_CAT, TRANSFER_CAT, accIdOf, accountsOf, addMonths, descKey, umaVezDe, billActive, budgetSpent, cardStatus, catLabel, dayIn, dirOf, faturaMonth, fixoActive, fixoExpected, fixoValue,
-  goalStatus, isCardCredit, loanStatus, monthBills, monthDiff, monthIncomes, monthLabel, monthOf, recvStatus, subCharges, summarize, todayBR,
+  goalStatus, isCardCredit, loanStatus, mesesCheios, monthBills, monthDiff, monthIncomes, monthLabel, monthOf, recvStatus, subCharges, summarize, todayBR,
   type Gasto, type GastosSetup, type MonthDoc,
 } from "./gastos";
 import type { SmartAlert } from "./alerts";
@@ -51,7 +51,7 @@ const daysIn = (m: string) => Number(dayIn(m, 31).slice(8, 10));
 // Ultimos 3 meses fechados com entradas E saidas da conta (mes so com um dos lados nao diz nada sobre a sobra)
 export function base(months: Record<string, MonthDoc>) {
   const cur = monthOf(todayBR());
-  const l = Object.keys(months).filter((m) => m < cur).sort().map((m) => {
+  const l = mesesCheios(months, cur).map((m) => {
       const s = summarize(months[m].items, { m, months });
       return { m, s: { ...s, gastos: s.gastos - umaVezDe(months[m].items, "gasto"), receitas: s.receitas - umaVezDe(months[m].items, "receita") } };
     })
@@ -238,7 +238,10 @@ export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12,
     const open = faturaMonth(c, today);
     const firstF = all[0]?.m ?? "";
     const fechadas = [0, 1, 2, 3, 4].map((k) => addMonths(open, -1 - k)).filter((m) => firstF && m >= firstF).slice(0, 3);
-    return { c, all, open, media: mean(fechadas.map((m) => Math.max(0, (all.find((f) => f.m === m)?.v ?? 0) - unicas(c, m)))) };
+    const vs = fechadas.map((m) => Math.max(0, (all.find((f) => f.m === m)?.v ?? 0) - unicas(c, m)));
+    // a primeira fatura acompanhada costuma vir pela metade: se for menos da metade das outras, fica fora da media
+    if (vs.length > 1 && fechadas[vs.length - 1] === firstF && vs[vs.length - 1] < mean(vs.slice(0, -1)) / 2) vs.pop();
+    return { c, all, open, media: mean(vs) };
   });
   const subsFut = (c: GastosSetup["cards"][number], m: string, open: string) => (m > open ? sum(subCharges(c, m).filter((g) => faturaMonth(c, g.d) === m).map((g) => g.v)) : 0);
 

@@ -1,4 +1,4 @@
-import { addMonths, budgetSpent, dayIn, monthBills, monthOf, summarize, todayBR, umaVezDe, type GastosSetup, type MonthDoc } from "./gastos";
+import { addMonths, budgetSpent, dayIn, mesesCheios, monthBills, summarize, umaVezDe, type GastosSetup, type MonthDoc } from "./gastos";
 import type { NetWorthDoc } from "./patrimonio";
 
 // Fechamento do mes: o que entrou, saiu e sobrou, o que subiu e caiu, e o que melhorou. Calculo puro, dos proprios lancamentos
@@ -15,13 +15,11 @@ export type Fechamento = {
   evol: { m: string; sobrou: number; taxa: number | null }[]; // ate 6 meses, do mais antigo
 };
 
-const temMov = (months: Record<string, MonthDoc>, m: string) => {
-  const s = summarize(months[m]?.items ?? [], { m, months });
-  return s.gastos > 0 || s.receitas > 0;
-};
+// mes inicial pela metade nao fecha nem serve de comparacao
+const temMov = (months: Record<string, MonthDoc>, m: string) => mesesCheios(months).includes(m);
 // Meses fechados com lancamento na conta, do mais novo para o mais antigo
 export const mesesFechados = (months: Record<string, MonthDoc>) =>
-  Object.keys(months).filter((m) => m < monthOf(todayBR()) && temMov(months, m)).sort().reverse();
+  mesesCheios(months).reverse();
 
 export function fechamento(months: Record<string, MonthDoc>, setup: GastosSetup, m: string, hist: NetWorthDoc[] = []): Fechamento {
   const res = (x: string) => { const s = summarize(months[x]?.items ?? [], { m: x, months }); return { m: x, entrou: s.receitas, saiu: s.gastos, sobrou: s.receitas - s.gastos }; };

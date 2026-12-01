@@ -109,6 +109,19 @@
 .pl-conta dd.pos { color: var(--pos); } .pl-conta dd.neg { color: var(--neg); }
 .pl-adiar { display: flex; flex-direction: column; gap: var(--s-2); }
 
+/* primeiros passos (Inicio) */
+.pp { display: flex; flex-direction: column; gap: var(--s-3); border-color: #3a2a12; }
+.pp-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); } .pp-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 700; } .pp-head h2::before { content: none; }
+.pp-head span { font-size: var(--fs-xs); color: var(--text-3); } .pp-head .ui-btn.icon { width: 44px; height: 44px; border: 0; background: transparent; margin: -6px -8px -6px 0; }
+.pp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pp-list li { display: flex; gap: 14px; align-items: center; padding: 6px 0; min-height: 44px; margin: 0; } .pp-list li + li { border-top: 1px solid var(--line-soft); }
+.pp-list li.agora { align-items: flex-start; padding: 12px 0; }
+.pp-list .agora .pl-step-n { background: var(--accent); color: var(--accent-ink); } .pp-list .feito .pl-step-n { background: var(--pos-soft); color: var(--pos); }
+.pp-t { flex: 1; min-width: 0; } .pp-t b { font-size: var(--fs-md); font-weight: 600; } .pp-list .feito b { color: var(--text-3); text-decoration: line-through; }
+.pp-t p { margin: 3px 0 10px; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-2); }
+.pp-b { display: flex; gap: var(--s-2); flex-wrap: wrap; } .pp-b .ghost { border-color: var(--line-strong); }
+.pp-ir.ui-btn.icon { width: 44px; height: 44px; border: 0; background: transparent; }
+
 /* cartao do Inicio */
 .pl-home { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .pl-home-head { display: flex; justify-content: space-between; align-items: center; padding: 10px var(--s-4) 6px; min-height: 44px; box-sizing: border-box; }

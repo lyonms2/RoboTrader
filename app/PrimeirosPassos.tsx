@@ -1,8 +1,8 @@
 "use client";
 // Inicio: roteiro curto de quem esta comecando. Some sozinho quando tudo foi feito (ou no X)
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
-import { accountsStatus, type GastosSetup } from "@/lib/gastos";
+import { EMPTY_SETUP, accountsStatus, type GastosSetup } from "@/lib/gastos";
 import { base } from "@/lib/plano";
 import { saveSetup } from "./gastosShared";
 import { ask, tell } from "./Dialog";
@@ -31,11 +31,15 @@ export function passosIniciais(money: Money, ir: IrPasso, lancar?: () => void): 
 
 export default function PrimeirosPassos({ money, onIr, onLaunch }: { money: Money; onIr: IrPasso; onLaunch?: () => void }) {
   const [local, setLocal] = useState<string[] | null>(null); // aparece na hora; grava depois
+  // espera os dados chegarem (senao pisca para quem ja fez tudo)
+  const carregou = money.setup !== EMPTY_SETUP;
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => { if (!carregou) return; const t = setTimeout(() => setPronto(true), 1200); return () => clearTimeout(t); }, [carregou]);
   const inicio = local ?? money.setup.plan?.inicio ?? [];
   const m: Money = local ? { ...money, setup: { ...money.setup, plan: { ...money.setup.plan, inicio: local } } } : money;
   const passos = passosIniciais(m, onIr, onLaunch);
   const n = passos.filter((p) => p.feito).length;
-  if (inicio.includes("fim") || n === passos.length || isReadOnly()) return null;
+  if (!pronto || inicio.includes("fim") || n === passos.length || isReadOnly()) return null;
   const grava = (l: string[]) => {
     const antes = local;
     setLocal(l);

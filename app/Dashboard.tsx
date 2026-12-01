@@ -206,7 +206,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
     // Gastos: config/gastos-AAAA-MM (um por mes) e config/gastos-setup
     const u10 = onSnapshot(query(collection(db(), P("config")), where(documentId(), ">=", "gastos-"), where(documentId(), "<", "gastos-\uf8ff")), (s) => {
       const ms: Record<string, MonthDoc> = {};
-      let st: GastosSetup = EMPTY_SETUP;
+      let st: GastosSetup = { ...EMPTY_SETUP }; // objeto novo = ja carregou (conta nova fica diferente de "carregando")
       for (const d of s.docs) {
         if (d.id === "gastos-setup") st = { ...EMPTY_SETUP, ...(d.data() as GastosSetup) };
         else ms[d.id.slice(7)] = { items: (d.data() as MonthDoc).items ?? [] };

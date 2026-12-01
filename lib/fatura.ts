@@ -1,6 +1,6 @@
 import {
   addMonths, cardStatus, categorize, dayIn, descKey, fatOf, faturaMonth, isCardCredit, monthOf, plain, subCharges, subValue,
-  type Card, type CardSub, type Gasto, type GastosSetup, type MonthDoc, type Raw,
+  type Card, type CardSub, type FatImport, type Gasto, type GastosSetup, type MonthDoc, type Raw,
 } from "./gastos";
 
 // Importar a fatura do cartao. Cada banco desenha de um jeito: aqui tudo vira a mesma lista e a prova e a soma igual ao total
@@ -43,7 +43,7 @@ export function linhasDe(raw: Raw[]): Linha[] {
 // Quase tudo positivo e os "pagamentos" negativos: o arquivo veio com o sinal trocado
 export function sinalTrocado(raw: Raw[]) {
   const pag = raw.filter((r) => RE_PAG.test(plain(r.desc)));
-  if (pag.length) return pag.filter((r) => r.amount < 0).length > pag.length / 2 && raw.filter((r) => r.amount > 0).length > raw.length / 2;
+  if (pag.length) return pag.filter((r) => r.amount < 0).length > pag.length / 2 && raw.filter((r) => r.amount > 0).length >= raw.length / 2;
   return raw.filter((r) => r.amount > 0).length > raw.length * 0.7;
 }
 
@@ -188,7 +188,7 @@ export function sugestao(p: Pergunta): Resposta {
   }
 }
 
-export type ImportFatura = { at: number; fm: string; add: string[]; prev: { m: string; g: Gasto }[]; subs?: CardSub[] }; // para desfazer
+export type ImportFatura = FatImport; // para desfazer
 export type Gravar = { months: Record<string, MonthDoc>; mudou: string[]; subs?: CardSub[]; desfazer: ImportFatura; novas: number; ligadas: number };
 
 // Monta tudo o que vai ser gravado, sem gravar. extra = linha digitada ou ajuste da fatura

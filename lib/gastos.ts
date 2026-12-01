@@ -93,6 +93,8 @@ export type Fixo = {
 export const USO_VALE = ["Mercado", "Alimentacao"];
 // O fixo existe neste mes?
 export const fixoActive = (f: Fixo, m: string) => (!f.start || m >= f.start) && (!f.end || m <= f.end);
+// Importacao de fatura: o que entrou (add) e o que foi trocado ou apagado (prev), para desfazer
+export type FatImport = { at: number; fm: string; add: string[]; prev: { m: string; g: Gasto }[]; subs?: CardSub[] };
 // Meta de economia: acompanha o saldo de um investimento (inv) ou um valor guardado informado a mao (saved)
 export type Goal = { id: string; name: string; target: number; by?: string; inv?: string; saved?: number };
 export type GastosSetup = {
@@ -107,6 +109,7 @@ export type GastosSetup = {
   dismissed?: Record<string, string>; // avisos dispensados: id -> mes (AAAA-MM) em que vale
   budgets?: Record<string, number>; // orcamento por categoria: limite de gasto por mes (R$)
   goals?: Goal[]; // metas de economia
+  fatImports?: Record<string, FatImport>; // ultima fatura importada de cada cartao (para desfazer)
   // Meu plano: ordem e passos pulados problemas adiados (id -> AAAA-MM-DD) e o que ja foi respondido como comum
   // reservaMeses, sobraAlvo (fracao da renda), divida (qual vem primeiro) e folga (R$ que fica na conta): opcoes de cada pessoa
   plan?: { order?: string[]; skip?: string[]; snooze?: Record<string, string>; comum?: string[];
@@ -684,11 +687,11 @@ function splitCsv(line: string, sep: string) {
 // cardStyle = valores positivos sao compras (fatura de cartao); nesse caso o sinal e invertido.
 const normH = (h: string) => h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/["']/g, "").replace(/\s+/g, " ").trim();
 const isDateH = (h: string) => /^(data|date|dt|dia)\b|data (do |de )?(lancamento|movimento|transacao|compra)|release_date|^data$/.test(h) && !/venc/.test(h);
-const isValH = (h: string) => /^valor|amount|^value|quantia|net_amount|^montante|^vlr/.test(h) && !/saldo|balance|original|dolar|usd|cotacao/.test(h);
+const isValH = (h: string) => /^valor|amount|^value|quantia|net_amount|^montante|^vlr/.test(h) && !/saldo|balance|original|dolar|usd|us\$|cotacao/.test(h);
 const isCredH = (h: string) => /^credito|^creditos|^entrada|^entradas|\(\+\)|^receita/.test(h) && !/forma|cartao/.test(h);
 const isDebH = (h: string) => /^debito|^debitos|^saida|^saidas|\(-\)|^despesa/.test(h) && !/forma|cartao/.test(h);
 const isDescH = (h: string) => /^tipo$|tipo de (transacao|lancamento|movimento)|transaction_type|^lancamento|historico|descri|title|titulo|estabelecimento|origem|destino|favorecido|beneficiario|contraparte|^memo|detalhe|^nome|identificacao/.test(h)
-  && !/forma de pagamento|categoria|^data|valor|saldo/.test(h);
+  && !/forma de pagamento|categoria|^data|valor|saldo|no cartao/.test(h);
 const isIdH = (h: string) => /identificador|^id$|fitid|reference_id|^documento|docto|n.? ?(do )?documento|^codigo da transacao/.test(h);
 const isTimeH = (h: string) => /^hora|^time|horario/.test(h);
 const isSaldoH = (h: string) => /^saldo|balance/.test(h) && !/anterior|inicial/.test(h);
@@ -740,6 +743,7 @@ export function parseCSV(text: string): { rows: Raw[]; cardStyle: boolean; error
   if (cols.d < 0 || (cols.v < 0 && cols.c < 0 && cols.db < 0))
     return { rows: [], cardStyle: false, error: "nao encontrei as colunas de data e valor" };
 
+  const colParc = head.findIndex((h) => /^parcela/.test(h)); // fatura de cartao com a parcela numa coluna propria
   const rows: Raw[] = [];
   const seen: Record<string, number> = {};
   const bals: { d: string; v: number; i: number }[] = []; // saldo depois de cada linha (quando o banco informa)
@@ -762,6 +766,8 @@ export function parseCSV(text: string): { rows: Raw[]; cardStyle: boolean; error
     }
     if (!Number.isFinite(amount) || amount === 0) continue;
     const parts = cols.desc.map((i) => (c[i] ?? "").trim()).filter(Boolean);
+    const pc = colParc >= 0 ? (c[colParc] ?? "").trim() : "";
+    if (/^\d{1,2}\s*(\/|de)\s*\d{1,2}$/.test(pc)) parts.push(`Parcela ${pc.replace(/\s*(\/|de)\s*/, "/")}`);
     const desc = [...new Set(parts)].join(" - ") || "(sem descricao)";
     if (SKIP.test(desc)) continue;
     const id = cols.id >= 0 ? (c[cols.id] ?? "").trim() : "";

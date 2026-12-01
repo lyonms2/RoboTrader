@@ -113,4 +113,18 @@ const comSub = { ...card, subs: [{ id: 's', desc: 'Streaming', v: 29.9, cat: 'As
   const x = roda(l, m, S({ cards: [c] }), {}, { card: c });
   eq('exemplo', [x.a.perguntas.map((p) => p.kind).sort(), x.r.novas, x.r.ligadas, x.tot], [['assinatura', 'ausente', 'mesma', 'mesma'], 9, 3, 1144.5]); }
 
+// ---- formatos (modelos ficticios): todos viram a mesma lista
+{ const ler = (t) => { const ofx = /<OFX>/.test(t); const r = ofx ? { rows: G.parseOFX(t) } : G.parseCSV(t); if (r.error) return r.error; const tr = F.sinalTrocado(r.rows); return F.linhasDe(tr ? r.rows.map((x) => ({ ...x, amount: -x.amount })) : r.rows); };
+  const alvo = [['2026-11-20', 'MERCADO BOM', 100.5, 'compra', null], ['2026-09-14', 'LOJA ROUPAS', 140, 'compra', [3, 10]], ['2026-11-25', 'ESTORNO LOJA', 44.5, 'credito', null], ['2026-11-12', 'PAGAMENTO RECEBIDO', 980, 'pagamento', null]];
+  const limpa = (l) => (Array.isArray(l) ? l.map((x) => [x.d, x.desc, x.v, x.tipo, x.parc ?? null]) : l);
+  const cs = {
+    'titulo e valor positivo': 'date,title,amount\n2026-11-20,MERCADO BOM,100.50\n2026-09-14,LOJA ROUPAS - Parcela 3/10,140.00\n2026-11-25,ESTORNO LOJA,-44.50\n2026-11-12,PAGAMENTO RECEBIDO,-980.00\n',
+    'ponto e virgula e real': 'Data;Lançamento;Valor\n20/11/2026;MERCADO BOM;R$ 100,50\n14/09/2026;LOJA ROUPAS 03/10;R$ 140,00\n25/11/2026;ESTORNO LOJA;-R$ 44,50\n12/11/2026;PAGAMENTO RECEBIDO;-R$ 980,00\n',
+    'valor negativo': 'Data;Descrição;Valor\n20/11/2026;MERCADO BOM;-100,50\n14/09/2026;LOJA ROUPAS 03/10;-140,00\n25/11/2026;ESTORNO LOJA;44,50\n12/11/2026;PAGAMENTO RECEBIDO;980,00\n',
+    'parcela em coluna e dolar': 'Data de Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Valor (em US$);Cotação (em R$);Valor (em R$)\n20/11/2026;FULANO;1234;Mercado;MERCADO BOM;Única;0;0;100,50\n14/09/2026;FULANO;1234;Roupas;LOJA ROUPAS;3/10;0;0;140,00\n25/11/2026;FULANO;1234;Roupas;ESTORNO LOJA;Única;0;0;-44,50\n12/11/2026;FULANO;1234;-;PAGAMENTO RECEBIDO;Única;0;0;-980,00\n',
+    'sem cabecalho': '20/11/2026;MERCADO BOM;100,50\n14/09/2026;LOJA ROUPAS 03/10;140,00\n25/11/2026;ESTORNO LOJA;-44,50\n12/11/2026;PAGAMENTO RECEBIDO;-980,00\n',
+    'ofx': '<OFX><CREDITCARDMSGSRSV1>' + [['20261120', '-100.50', 'MERCADO BOM'], ['20260914', '-140.00', 'LOJA ROUPAS 03/10'], ['20261125', '44.50', 'ESTORNO LOJA'], ['20261112', '980.00', 'PAGAMENTO RECEBIDO']].map(([d, v, m], i) => `<STMTTRN><TRNTYPE>X<DTPOSTED>${d}<TRNAMT>${v}<FITID>${i}<MEMO>${m}\n</STMTTRN>`).join('') + '</OFX>',
+  };
+  for (const [n, t] of Object.entries(cs)) eq('formato: ' + n, limpa(ler(t)), alvo); }
+
 console.log('fatura: ' + ok + ' certos, ' + bad + ' falhas'); process.exit(bad ? 1 : 0);

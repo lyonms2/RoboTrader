@@ -37,7 +37,7 @@
 .pat-fatura .ui-progress { margin-top: var(--s-3); }
 .pat-fatura-foot { display: flex; justify-content: space-between; gap: var(--s-2); flex-wrap: wrap; font-size: var(--fs-xs); color: var(--text-3); margin-top: 6px; }
 .pat-fatura-note { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--text-3); }
-.pat-fatura-acts { display: flex; gap: var(--s-2); margin-top: 14px; }
+.pat-fatura-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: 14px; }
 .pat-fatura-acts .ui-btn { flex: 1; height: 44px; }
 .pat-next { font-size: var(--fs-sm); color: var(--text-2); font-weight: 600; }
 
@@ -50,7 +50,7 @@
   .pat-tabs, .pat-chips { margin-right: 0; padding-right: 0; }
   .pat-bal { max-width: 560px; }
   .pat-bal .ui-money { font-size: 18px; }
-  .pat-fatura-acts { max-width: 420px; }
+  .pat-fatura-acts { max-width: 560px; }
 }
 
 /* investimentos */

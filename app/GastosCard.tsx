@@ -318,7 +318,7 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
           <Stat compact label="A pagar" value={<Money size="lg" value={pendingTotal} prefix="" tone={pendingTotal > 0 ? "warn" : undefined} />} />
         </div>
         <p className="mes-line">
-          {(toGet > 0 || pendingTotal > 0) && <>Previsto no fim do mês: entra {brl(s.receitas + toGet)}, sai {brl(s.gastos + pendingTotal)},
+          {(toGet > 0 || pendingTotal > 0) && <>Só com o que já está cadastrado (sem o dia a dia): entra {brl(s.receitas + toGet)}, sai {brl(s.gastos + pendingTotal)},
             sobra <b className={s.receitas + toGet - s.gastos - pendingTotal >= 0 ? "pos" : "neg"}>{brl(s.receitas + toGet - s.gastos - pendingTotal)}</b><br /></>}
           {avg ? <>média de gastos {brl(avg.value)}</> : "a média aparece no 2º mês"}
           {s.receitas > 0 && <> · sobrou {fmt(((s.receitas - s.gastos) / s.receitas) * 100, 0)}% das entradas</>}
@@ -342,7 +342,7 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
               {showPaid ? "esconder as pagas" : `ver ${paidBills.length > 1 ? `as ${paidBills.length} contas pagas` : "a conta paga"}`}</button>}
           </div>
         ) : <UiCard><p className="mes-empty">Nenhuma conta a pagar neste mês. Cadastre aluguel, internet, luz… e o site avisa quando vencer e liga ao extrato sozinho.</p></UiCard>}
-        {pendingTotal > 0 && <p className="mes-line">Falta pagar {brl(pendingTotal)} · previsto no mês {brl(s.gastos + pendingTotal)}</p>}
+        {pendingTotal > 0 && <p className="mes-line">Falta pagar {brl(pendingTotal)}</p>}
         {(incomes.length > 0 || onFixo) && (
           <div className="mes-subhead"><b>Entradas fixas</b>
             <span>{incomes.length ? `${incomes.length - incLeft.length} de ${incomes.length} recebidas` : ""}</span>
@@ -948,7 +948,7 @@ export function Review({ months, setup, invest, count }: { months: Record<string
           <ul className="review-items">
             {genericLeft.slice(0, 5).map(({ m: gm, g }) => {
               const c = setup.cards.find((x) => x.id === g.card);
-              return <li key={g.id}><b>{g.desc.slice(0, 50)}</b> {brl(g.v)} <span className="muted">{dm(g.d)}/{g.d.slice(2, 4)} - {c ? `cartão ${c.name}, na fatura (Cartões e empréstimos)` : `Lançamentos de ${monthLabel(gm)}`}</span></li>;
+              return <li key={g.id}><b>{g.desc.slice(0, 50)}</b> {brl(g.v)} <span className="muted">{dm(g.d)}/{g.d.slice(2, 4)} - {c ? `cartão ${c.name}, na fatura (Patrimônio > Cartões)` : `Lançamentos de ${monthLabel(gm)}`}</span></li>;
             })}
             {genericLeft.length > 5 && <li className="muted">e mais {genericLeft.length - 5}</li>}
           </ul></li>}
@@ -967,7 +967,7 @@ function HowItWorks() {
       <div className="table-scroll"><table>
         <thead><tr><th>Situação</th><th>Gasto do mês</th><th>Saldo da conta</th><th>Patrimônio</th></tr></thead>
         <tbody>
-          <tr><td><b>Compra no cartão</b></td><td>não entra no mês da compra (fica na fatura, em Cartões e empréstimos)</td><td>não mexe</td><td>vira dívida da fatura</td></tr>
+          <tr><td><b>Compra no cartão</b></td><td>não entra no mês da compra (fica na fatura, em Patrimônio &gt; Cartões)</td><td>não mexe</td><td>vira dívida da fatura</td></tr>
           <tr><td><b>Pagar a fatura</b> (no extrato: &quot;Pagamento de fatura&quot;)</td><td>conta como gasto no mês em que você paga (e o total das compras)</td><td>sai da conta</td><td>a dívida baixa; não muda</td></tr>
           <tr><td><b>Parcela de empréstimo</b></td><td>conta como gasto</td><td>sai da conta</td><td>o saldo devedor baixa sozinho pela data</td></tr>
           <tr><td><b>Dinheiro do empréstimo caindo</b></td><td>não é renda (&quot;Empréstimo recebido&quot;)</td><td>entra na conta</td><td>não muda (cadastre a dívida)</td></tr>
@@ -1342,7 +1342,7 @@ export function ImportPanel({ months, setup, invest, onDone, mode = "conta" }: {
         </label>
       </div>
       {err && <p className="error small">{err}</p>}
-      {cardHint && <p className="warn small">Este arquivo parece uma fatura de cartão: importe em Finanças &rarr; Cartões e empréstimos (aqui ficam só as contas).</p>}
+      {cardHint && <p className="warn small">Este arquivo parece uma fatura de cartão: importe em Patrimônio &gt; Cartões (aqui ficam só as contas).</p>}
       {rows.length > 0 && (
         <>
           {info && <p className="muted small">Lido: {info}{bank ? ` - banco: ${bank}` : ""}.</p>}
@@ -1624,7 +1624,7 @@ export function FixoForm({ setup, fixo, onDone, entrada }: { setup: GastosSetup;
       setBusy(false); setErr("Não salvou (sem conexão?). Tente de novo.");
       return;
     }
-    onDone(`${fixo ? "Salvo" : "Adicionado"}: ${f.desc}, ${f.varia ? "~" : ""}${brl(fixoValue(f, cur))} todo dia ${f.dia}${f.start ? `, a partir de ${monthLabel(f.start)}` : ""}${f.end ? ` até ${monthLabel(f.end)}` : ""}. ${isIn ? "Ela aparece em Contas do mês como a receber e em Contas e bens > Entradas fixas." : "Ele aparece em Contas e bens > Gastos fixos e nos previstos do mês."}`);
+    onDone(`${fixo ? "Salvo" : "Adicionado"}: ${f.desc}, ${f.varia ? "~" : ""}${brl(fixoValue(f, cur))} todo dia ${f.dia}${f.start ? `, a partir de ${monthLabel(f.start)}` : ""}${f.end ? ` até ${monthLabel(f.end)}` : ""}. ${isIn ? "Ela aparece em Mês > Contas do mês, como a receber." : "Ele aparece em Mês > Contas do mês."}`);
   };
   const remove = async () => {
     if (fixo && await ask(`Remover ${isIn ? "a entrada fixa" : "o fixo"} "${fixo.desc}"?`)) { await saveSetup({ fixos: setup.fixos.filter((x) => x.id !== fixo.id) }); onDone(`Removido: ${fixo.desc}.`); }
@@ -1683,7 +1683,7 @@ export function FixoForm({ setup, fixo, onDone, entrada }: { setup: GastosSetup;
       {isIn ? <Note>Todo mês ela aparece em &quot;Contas do mês&quot; como a receber, até a entrada aparecer no extrato (com o nome dela ou o
         mesmo valor na mesma categoria) ou você marcar &quot;recebi&quot;. Sem mês de fim, continua para sempre. Mudou o valor (reajuste)? Altere
         aqui e diga a partir de quando: os meses anteriores continuam com o valor antigo.</Note>
-        : <Note>Todo mês ele aparece em &quot;Previstos&quot; até o pagamento aparecer num extrato. Mudou o valor (reajuste)? Altere aqui e
+        : <Note>Todo mês ele aparece em &quot;Contas do mês&quot; até o pagamento aparecer num extrato. Mudou o valor (reajuste)? Altere aqui e
         diga a partir de quando: os meses anteriores continuam com o valor antigo.</Note>}
     </form>
   );

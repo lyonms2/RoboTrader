@@ -101,8 +101,8 @@ export type GastosSetup = {
   dismissed?: Record<string, string>; // avisos dispensados: id -> mes (AAAA-MM) em que vale
   budgets?: Record<string, number>; // orcamento por categoria: limite de gasto por mes (R$)
   goals?: Goal[]; // metas de economia
-  // Meu plano: ordem e passos pulados, problemas adiados (id -> AAAA-MM-DD) e estado dos pilares por mes (evolucao)
-  plan?: { order?: string[]; skip?: string[]; snooze?: Record<string, string>; hist?: Record<string, Record<string, string>> };
+  // Meu plano: ordem e passos pulados e problemas adiados (id -> AAAA-MM-DD)
+  plan?: { order?: string[]; skip?: string[]; snooze?: Record<string, string> };
 };
 export const EMPTY_SETUP: GastosSetup = { cards: [], loans: [], fixos: [], rules: {} };
 

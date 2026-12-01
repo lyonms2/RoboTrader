@@ -85,7 +85,7 @@ function CardsPart({ months, setup, invest, entry, setEntry, owed, com }: {
         <Fold title="Próximas faturas e assinaturas">
           <FaturasList key={card.id} card={card} st={st} fm={fm} setFm={setFm} months={months} setup={setup} />
           <SubsList key={`subs-${card.id}`} card={card} setup={setup} />
-          <CommitmentsChart data={com} which="cards" />
+          <CommitmentsChart data={com} />
         </Fold>
       )}
 
@@ -138,7 +138,6 @@ function LoansPart({ months, setup, entry, setEntry, owed, com }: {
             ))}
           </List>
         </Section>
-        <Fold title="Parcelas nos próximos 12 meses"><CommitmentsChart data={com} which="loans" /></Fold>
       </> : (
         <UiCard><EmptyState title="Nenhum empréstimo" text="Cadastre o empréstimo (parcela, quantas e o dia): o site reconhece as parcelas pagas no extrato e mostra quando você fica livre."
           action={<Button variant="primary" icon={<Plus size={18} aria-hidden="true" />} onClick={() => setAdding(true)}>Cadastrar empréstimo</Button>} /></UiCard>
@@ -404,31 +403,30 @@ function FaturaView({ card, st, fm, setFm, months, setup, onBuy }: {
   );
 }
 
-// Proximos 12 meses de uma parte so: faturas (com parcelas) ou parcelas de emprestimo
-function CommitmentsChart({ data, which }: { data: Com; which: "cards" | "loans" }) {
+// Faturas nos proximos 12 meses (as parcelas de emprestimo entram na previsao de Meu plano)
+function CommitmentsChart({ data }: { data: Com }) {
   const [hover, setHover] = useState<number | null>(null);
-  const val = (x: Com[number]) => x[which];
+  const val = (x: Com[number]) => x.cards;
   const max = Math.max(...data.map(val), 0);
   if (!(max > 0)) return null;
   const h = hover !== null ? data[hover] : null;
-  const what = which === "cards" ? "faturas" : "parcelas";
   return (
     <section className="card">
-      <h2>{which === "cards" ? "Faturas" : "Parcelas"} nos próximos 12 meses</h2>
+      <h2>Faturas nos próximos 12 meses</h2>
       <figure className="viz">
-        <figcaption className="small muted">{h ? <>{monthLabel(h.m)}: {what} <b className="ink">{brl(val(h))}</b></>
+        <figcaption className="small muted">{h ? <>{monthLabel(h.m)}: faturas <b className="ink">{brl(val(h))}</b></>
           : (() => { const top = data.reduce((a, b) => (val(b) > val(a) ? b : a)); const tot = data.reduce((t, x) => t + val(x), 0);
             return <>Total em 12 meses <b className="ink">{brl(tot)}</b> - maior mês: {monthLabel(top.m)} ({brl(val(top))}). Toque ou passe o mouse numa barra.</>; })()}</figcaption>
         <div className="mbars twelve" onMouseLeave={() => setHover(null)}>
           {data.map((x, i) => (
             <div key={x.m} className={`mbar${hover !== null && hover !== i ? " dim" : ""}`} onMouseEnter={() => setHover(i)} title={`${monthLabel(x.m)}: ${brl(val(x))}`}>
-              <span className="stack-col"><span className={`mbar-fill ${which === "cards" ? "k-cards" : "k-loans"}`} style={{ height: `${(val(x) / max) * 100}%` }} /></span>
+              <span className="stack-col"><span className={`mbar-fill k-cards`} style={{ height: `${(val(x) / max) * 100}%` }} /></span>
               <small>{monthLabel(x.m).slice(0, 3)}<span className="yr">{monthLabel(x.m).slice(3)}</span></small>
             </div>
           ))}
         </div>
       </figure>
-      <Note>{which === "cards" ? "Faturas futuras somam as parcelas que ainda vem; compras novas aumentam esses valores." : "Parcelas adiantadas já saem daqui. Para mudar quais meses o adiantamento cobre, use \"Adiantar parcelas\"."}</Note>
+      <Note>Faturas futuras somam as parcelas que ainda vêm; compras novas aumentam esses valores.</Note>
     </section>
   );
 }

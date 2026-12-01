@@ -138,9 +138,7 @@ export function HomeHero({ cfg, fin, wallet, spend, debt, months, setup, nwHist 
 
       {children}
 
-      <Stats scroll cols={s.cost > 0 ? 5 : 4}>
-        <Stat label="Reserva" value={<Money value={s.reserve} size="md" />}
-          hint={s.reserveMonths !== null ? `${fmt(s.reserveMonths, 1)} meses` : "média após o 1º mês"} />
+      <Stats scroll cols={s.cost > 0 ? 4 : 3}>
         <button type="button" className="home-stat-btn" onClick={onMes} aria-label={`${monthLabel(mon.m, true)}: ver o mês`}>
           <Stat label="Sobrou no mês" value={hasMonth ? <Money value={sobrou} size="md" tone="auto" /> : "-"}
             hint={hasMonth ? `de ${brl(mon.receitas)}` : "nada lançado"} />

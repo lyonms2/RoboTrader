@@ -548,7 +548,8 @@ function Products({ prices, freq, stores, today, open, setOpen, ops }: {
   const words = key(q).split(/\s+/).filter(Boolean);
   const shown = all.filter(([k, p]) => words.every((w) => k.includes(w) || key(p.group ?? "").includes(w) || (p.aliases ?? []).some((a) => a.includes(w))));
   const last = (p: Product) => p.hist[p.hist.length - 1];
-  const rise = (p: Product) => (p.hist.length > 1 ? last(p).v / p.hist[0].v - 1 : 0);
+  // por kg/l/un quando todos os precos tem tamanho (pacote maior nao parece aumento)
+  const rise = (p: Product) => { const c = compVals(p, p.hist).vals; return c.length > 1 ? c[c.length - 1] / c[0] - 1 : 0; };
   const sorter = (a: [string, Product], b: [string, Product]) =>
     order === "az" ? a[1].name.localeCompare(b[1].name)
       : order === "up" ? rise(b[1]) - rise(a[1])

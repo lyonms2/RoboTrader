@@ -38,21 +38,21 @@ export function monthSnapshot(months: Record<string, MonthDoc>, setup: GastosSet
 export function upcoming(months: Record<string, MonthDoc>, setup: GastosSetup) {
   const today = todayBR();
   const limit = new Date(Date.parse(`${today}T12:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
-  const out: { d: string; desc: string; v: number; late: boolean; loan?: boolean; card?: boolean; once?: boolean }[] = [];
+  const out: { d: string; desc: string; v: number; late: boolean; loan?: boolean; card?: boolean; once?: boolean; ref?: string; sug?: boolean }[] = [];
   for (const c of setup.cards) {
     const st = cardStatus(c, months);
-    for (const f of st.overdue) out.push({ d: f.due, desc: `Fatura ${c.name} (${monthLabel(f.m)})`, v: f.rest, late: true, card: true });
-    if (st.next && st.next.due <= limit) out.push({ d: st.next.due, desc: `Fatura ${c.name} (${st.next.status === "fechada" ? "fechada" : "ainda aberta"})`, v: st.next.v, late: false });
+    for (const f of st.overdue) out.push({ d: f.due, desc: `Fatura ${c.name} (${monthLabel(f.m)})`, v: f.rest, late: true, card: true, ref: c.id });
+    if (st.next && st.next.due <= limit) out.push({ d: st.next.due, desc: `Fatura ${c.name} (${st.next.status === "fechada" ? "fechada" : "ainda aberta"})`, v: st.next.v, late: false, ref: c.id });
   }
   const m = monthOf(today);
   for (const mm of [m, addMonths(m, 1)])
     for (const p of pendingFor(mm, months[mm]?.items ?? [], setup, months))
       if (p.d <= limit && !p.card && !out.some((x) => x.once && x.desc === p.desc && x.d === p.d))
-        out.push({ d: p.d, desc: p.desc, v: p.v, late: p.d < today, loan: !!p.parc, once: p.once });
+        out.push({ d: p.d, desc: p.desc, v: p.v, late: p.d < today, loan: !!p.parc, once: p.once, ref: p.ref, ...(p.sug ? { sug: true } : {}) });
   // parcelas de emprestimo de meses anteriores que continuam sem pagamento
   for (const l of setup.loans)
     for (const r of loanStatus(l, today, { months, setup }).rows)
-      if (r.status === "atrasada" && r.m < m) out.push({ d: r.due, desc: `${l.name} (parcela ${r.k + 1}/${l.n})`, v: l.parcela, late: true, loan: true });
+      if (r.status === "atrasada" && r.m < m) out.push({ d: r.due, desc: `${l.name} (parcela ${r.k + 1}/${l.n})`, v: l.parcela, late: true, loan: true, ref: l.id });
   return out.sort((a, b) => a.d.localeCompare(b.d));
 }
 

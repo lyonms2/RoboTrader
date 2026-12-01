@@ -11,7 +11,7 @@ import { fmtBR, subStatus } from "@/lib/assinatura";
 import { DEFAULT_CONFIG, SYMBOLS, type AppConfig, type LatestDoc, type FichaDoc, type LighterSyncDoc, type FinanceDoc, type TradeDoc, type WalletDoc, type WalletHistoryDoc } from "@/lib/types";
 import dynamic from "next/dynamic";
 import type { Sub as FinSub } from "./FinanceCard";
-import type { NetWorthDoc } from "@/lib/patrimonio";
+import { withoutCrypto, type NetWorthDoc } from "@/lib/patrimonio";
 import { EMPTY_SETUP, debts, setCardsReg, avgMonthly, setCustomCats, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import type { CandidatesDoc } from "@/lib/candidates";
 import { usePrices } from "./usePrices";
@@ -291,6 +291,8 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
   setCustomCats(gSetup.customCats);
   setCardsReg(gSetup.cards); // categorias criadas por voce (usadas nos menus e nos totais)
   const debt = useMemo(() => debts(months, gSetup), [months, gSetup]);
+  // quem escondeu cripto: as fotos do dia tambem saem sem a carteira (so na tela; o historico gravado continua inteiro)
+  const nwShown = useMemo(() => (showCrypto ? nwHist : nwHist.map(withoutCrypto)), [nwHist, showCrypto]);
 
   if (!firebaseConfigured && !demo)
     return <main className="wrap center"><h1>SeuBitico</h1><p className="error">Firebase não configurado: cadastre as variáveis NEXT_PUBLIC_FIREBASE_* na Vercel e faça Redeploy.</p></main>;
@@ -379,7 +381,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
         onSignOut={() => (demo ? undefined : signOut(auth()))}>
         {tab === "geral" && (
           <Overview member={member} askCrypto={member && !support && cfg.crypto === undefined ? setCrypto : undefined} cfg={eff} latest={latest} prices={prices} wallet={wallet} fichas={fichas} sync={cfg.lighter?.enabled ? sync : null} onTab={setTab}
-            money={{ cfg, fin: finance, wallet: walletOk ? wallet : null, spend, debt, months, setup: gSetup, nwHist }}
+            money={{ cfg, fin: finance, wallet: walletOk ? wallet : null, spend, debt, months, setup: gSetup, nwHist: nwShown }}
             onFin={(s: FinSub | "loans" | "recv", open?: string) => { try { localStorage.setItem("finSub", s); if (open) localStorage.setItem("invOpen", open); } catch { /* sem armazenamento */ } goFin(s === "lanc" ? "mes" : s === "compras" ? "compras" : "patrimonio"); }}
             onLaunch={support ? undefined : () => setLaunch(true)} />
         )}

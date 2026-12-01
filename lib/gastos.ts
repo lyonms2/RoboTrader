@@ -16,6 +16,7 @@ export type Gasto = {
   src?: "manual" | "import" | "fixo" | "parcela" | "emprestimo";
   ext?: string; // id da transacao no extrato (evita importar duas vezes)
   card?: string; // id do cartao (compra no credito)
+  fat?: string; // AAAA-MM: fatura em que o banco cobrou, quando a data da compra daria outra
   parc?: [number, number]; // parcela k de n
   ref?: string; // id do fixo / emprestimo que gerou o lancamento
   io?: "in" | "out"; // entrou ou saiu da conta (importante nos neutros: guardar no cofrinho sai, resgatar entra)
@@ -39,7 +40,7 @@ export type Account = {
 };
 export type MonthDoc = { items: Gasto[] };
 // Assinatura no cartao. v = valor inicial; steps = novo valor a partir de um mes (faturas antigas nao mudam); end = ultimo mes cobrado
-export type CardSub = { id: string; desc: string; v: number; cat: string; day: number; start: string; end?: string; steps?: { from: string; v: number }[] };
+export type CardSub = { id: string; desc: string; v: number; cat: string; day: number; start: string; end?: string; skip?: string[]; steps?: { from: string; v: number }[] }; // skip: meses sem cobranca
 export type Card = {
   id: string; name: string; closeDay: number; dueDay: number; limit?: number; budget?: number; // budget = planejado por fatura
   // Pagamentos feitos pelo botao "pagar": fatura (mes de vencimento), data, valor e o lancamento criado na conta
@@ -238,6 +239,9 @@ export function faturaMonth(card: Card, d: string) {
   return card.dueDay > card.closeDay ? closeMonth : addMonths(closeMonth, 1);
 }
 
+// Fatura de um lancamento: a que veio do banco, ou a que sai da data da compra
+export const fatOf = (card: Card, g: Gasto) => g.fat ?? faturaMonth(card, g.d);
+
 // ---------- emprestimos ----------
 // Parcelas ja vencidas ate hoje, restantes, saldo devedor (valor presente com juros, ou soma simples) e quitacao
 // Quais parcelas (indice 0..n-1) cada adiantamento cobre: as ultimas ("fim") ou a partir de um mes
@@ -333,7 +337,7 @@ export function cardForOthers(months: Record<string, MonthDoc>, m: string) {
     for (const g of md.items) {
       if (!g.card || g.cat !== RECV_OUT_CAT || dirOf(g) > 0) continue;
       const c = CARDS.find((x) => x.id === g.card);
-      if (c && faturaMonth(c, g.d) === m) v += g.v;
+      if (c && fatOf(c, g) === m) v += g.v;
     }
   return v;
 }
@@ -403,6 +407,7 @@ export function subCharges(c: Card, upto: string): Gasto[] {
     for (let m = s.start, guard = 0; guard < 600 && (!s.end || m <= s.end); m = addMonths(m, 1), guard++) {
       const d = dayIn(m, s.day);
       if (faturaMonth(c, d) > upto) break;
+      if (s.skip?.includes(m)) continue;
       out.push({ id: `sub_${s.id}_${m}`, d, desc: s.desc, v: subValue(s, m), tipo: tipoOfCat(s.cat) === "neutro" ? "neutro" : "gasto", io: "out", cat: s.cat, src: "manual", card: c.id, sub: s.id });
     }
   }
@@ -413,7 +418,7 @@ export function faturaItems(c: Card, months: Record<string, MonthDoc>, fm: strin
   // assinaturas: ate a fatura em aberto (as seguintes sao so previsao)
   if (fm <= faturaMonth(c, today)) for (const g of subCharges(c, fm)) if (faturaMonth(c, g.d) === fm) out.push({ m: monthOf(g.d), g });
   for (const [m, md] of Object.entries(months))
-    for (const g of md.items) if (g.card === c.id && !isCardCredit(g) && faturaMonth(c, g.d) === fm) out.push({ m, g });
+    for (const g of md.items) if (g.card === c.id && !isCardCredit(g) && fatOf(c, g) === fm) out.push({ m, g });
   return out.sort((a, b) => b.g.d.localeCompare(a.g.d));
 }
 
@@ -955,7 +960,7 @@ export function cardStatus(c: Card, months: Record<string, MonthDoc>, today = to
     for (const g of md.items) {
       if (g.card !== c.id || isCardCredit(g)) continue;
       if (g.parc) seenParc.add(`${descKey(g.desc)}|${g.parc[0]}|${g.parc[1]}`);
-      const fm = faturaMonth(c, g.d);
+      const fm = fatOf(c, g);
       fat[fm] = (fat[fm] ?? 0) + (g.tipo === "receita" ? -g.v : g.v);
       if (g.parc && g.parc[0] < g.parc[1]) {
         const key = `${descKey(g.desc)}|${g.parc[1]}|${g.v.toFixed(2)}`;
@@ -967,7 +972,7 @@ export function cardStatus(c: Card, months: Record<string, MonthDoc>, today = to
   // Parcelas futuras: da ultima parcela vista ate a ultima, uma por fatura
   const future: Record<string, number> = {};
   for (const g of lastParc.values()) {
-    const fm = faturaMonth(c, g.d);
+    const fm = fatOf(c, g);
     for (let k = g.parc![0] + 1; k <= g.parc![1]; k++) {
       const m = addMonths(fm, k - g.parc![0]);
       if (!seenParc.has(`${descKey(g.desc)}|${k}|${g.parc![1]}`)) future[m] = (future[m] ?? 0) + g.v;

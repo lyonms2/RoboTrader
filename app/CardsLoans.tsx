@@ -314,7 +314,7 @@ function FaturaView({ card, st, fm, setFm, months, setup, onBuy }: {
     for (const { m, x } of parcelSiblings(months, g)) (by[m] ??= new Set()).add(x.id);
     // compra que vira "nao conta" (ex.: Emprestei dinheiro) continua sendo compra: saiu
     await Promise.all(Object.entries(by).map(([m, ids]) => saveMonth(m, months[m].items.map((x) => (ids.has(x.id)
-      ? { ...x, cat, tipo: tipoOfCat(cat) ?? x.tipo, ...(tipoOfCat(cat) === "neutro" ? { io: x.io ?? "out" } : {}) } : x)))));
+      ? { ...x, cat, tipo: x.tipo === "receita" ? x.tipo : tipoOfCat(cat) ?? x.tipo, ...(tipoOfCat(cat) === "neutro" ? { io: x.io ?? "out" } : {}) } : x)))));
   };
   const remove = async (m: string, id: string, desc: string) => {
     if (!await ask(`Apagar "${desc}"?`)) return;
@@ -644,7 +644,7 @@ function EditBuy({ g, months, setup, onDone }: { g: Gasto; months: Record<string
     await write((x) => {
       const off = x.parc && g.parc ? x.parc[0] - g.parc[0] : 0;
       const nd = x.id === g.id ? d : dayIn(addMonths(monthOf(d), off), day);
-      return { ...x, d: nd, desc: desc.trim(), v: val, card };
+      return { ...x, d: nd, desc: desc.trim(), v: val, card, ...(nd !== x.d || card !== x.card ? { fat: undefined } : {}) };
     });
     setBusy(false);
     onDone();

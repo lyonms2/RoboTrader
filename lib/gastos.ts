@@ -107,7 +107,10 @@ export type GastosSetup = {
   budgets?: Record<string, number>; // orcamento por categoria: limite de gasto por mes (R$)
   goals?: Goal[]; // metas de economia
   // Meu plano: ordem e passos pulados problemas adiados (id -> AAAA-MM-DD) e o que ja foi respondido como comum
-  plan?: { order?: string[]; skip?: string[]; snooze?: Record<string, string>; comum?: string[] };
+  // reservaMeses, sobraAlvo (fracao da renda), divida (qual vem primeiro) e folga (R$ que fica na conta): opcoes de cada pessoa
+  plan?: { order?: string[]; skip?: string[]; snooze?: Record<string, string>; comum?: string[];
+    inicio?: string[]; // primeiros passos: os que a pessoa disse que nao tem ("fim" = escondeu)
+    reservaMeses?: number; sobraAlvo?: number; divida?: "juros" | "saldo" | "parcela"; folga?: number };
 };
 export const EMPTY_SETUP: GastosSetup = { cards: [], loans: [], fixos: [], rules: {} };
 

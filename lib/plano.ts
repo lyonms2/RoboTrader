@@ -124,7 +124,7 @@ export function pilares(a: PlanoIn): Pilar[] {
 
   const taxa = b.renda > 0 ? b.sobra / b.renda : 0;
   out.push({ id: "sobra", nome: "Sobra do mês", ...(!b.ok ? semBase : {
-    estado: b.sobra < -0.004 ? "problema" as const : taxa >= FAIXAS.sobraOk - 1e-9 ? "ok" as const : "atencao" as const,
+    estado: b.sobra < -0.004 ? "problema" as const : taxa >= (setup.plan?.sobraAlvo ?? FAIXAS.sobraOk) - 1e-9 ? "ok" as const : "atencao" as const,
     num: pct(taxa), frase: b.sobra < -0.004 ? `faltam ${brl(-b.sobra)} por mês, em média` : `sobram ${brl(b.sobra)} por mês, em média`,
     conta: [["Meses usados", mesesTxt], ["Entra por mês (média)", brl(b.renda)], ["Sai por mês (média)", brl(b.gastos)], ["Sobra", brl(b.sobra)]] as [string, string][],
   }) });
@@ -381,7 +381,7 @@ export function passos(a: PlanoIn, plan: GastosSetup["plan"] = a.setup.plan): { 
   const today = todayBR(), cur = monthOf(today);
   const proj = projecao(a, HORIZONTE);
   const E = proj.ok ? proj.meses.map((x) => x.fim) : [];
-  const piso = Math.max(0, E[0] ?? 0);
+  const piso = plan?.folga ?? Math.max(0, E[0] ?? 0); // quanto fica sempre na conta
   type Def = { id: string; tipo: Passo["tipo"]; nome: string; need: (k: number) => number; falta: number; frase: string; by?: string; loan?: GastosSetup["loans"][number] };
   const defs: Def[] = [];
   const at = atrasos(a).certos, lateV = cents(sum(at.map((p) => p.v)));
@@ -389,7 +389,10 @@ export function passos(a: PlanoIn, plan: GastosSetup["plan"] = a.setup.plan): { 
 
   const open = setup.loans.map((l) => ({ l, st: loanStatus(l, today, { months, setup }) })).filter((x) => x.st.left > 0);
   const comJuros = open.filter((x) => (x.l.rate ?? 0) > 0).sort((x, y) => y.l.rate! - x.l.rate!);
-  const alvo = comJuros[0] ?? [...open].sort((x, y) => x.st.left - y.st.left)[0];
+  const jeito = plan?.divida ?? "juros";
+  const alvo = jeito === "saldo" ? [...open].sort((x, y) => x.st.saldo - y.st.saldo)[0] : jeito === "parcela" ? [...open].sort((x, y) => y.l.parcela - x.l.parcela)[0]
+    : comJuros[0] ?? [...open].sort((x, y) => x.st.left - y.st.left)[0];
+  const nomeDivida = jeito === "saldo" ? "Dívida menor" : jeito === "parcela" ? "Dívida de maior parcela" : comJuros.length ? "Dívida mais cara" : "Dívida";
   if (alvo) {
     const { l, st } = alvo;
     // quanto quita no fim do mes k (as parcelas do caminho seguem sendo pagas)
@@ -398,8 +401,8 @@ export function passos(a: PlanoIn, plan: GastosSetup["plan"] = a.setup.plan): { 
       const j = (l.rate ?? 0) / 100;
       return cents(j > 0 ? (l.parcela * (1 - (1 + j) ** -left)) / j : l.parcela * left);
     };
-    defs.push({ id: `divida:${l.id}`, tipo: "divida", nome: comJuros.length || open.length === 1 ? `Dívida${open.length > 1 ? " mais cara" : ""}: ${l.name}` : `Dívida: ${l.name}`, falta: cents(st.saldo), need: quita, loan: l,
-      frase: `${st.left} ${st.left > 1 ? "parcelas" : "parcela"}, ${brl(st.saldo)}.${comJuros.length || open.length === 1 ? "" : " Informe os juros dos empréstimos para saber qual é a mais cara."}` });
+    defs.push({ id: `divida:${l.id}`, tipo: "divida", nome: `${open.length > 1 ? nomeDivida : "Dívida"}: ${l.name}`, falta: cents(st.saldo), need: quita, loan: l,
+      frase: `${st.left} ${st.left > 1 ? "parcelas" : "parcela"}, ${brl(st.saldo)}.${jeito !== "juros" || comJuros.length || open.length === 1 ? "" : " Informe os juros dos empréstimos para saber qual é a mais cara."}` });
   }
   const meta = a.reserveMeta && a.reserveMeta > 0 ? a.reserveMeta : FAIXAS.reservaMeta;
   if (a.spend && a.spend > 0) {

@@ -12,6 +12,7 @@ import { useShowCrypto } from "../cryptoPref";
 import type { Sub as FinSub } from "../FinanceCard";
 import { saveSetup } from "../gastosShared";
 import { PlanoCard } from "../PlanoCard";
+import PrimeirosPassos from "../PrimeirosPassos";
 import { usePlano, type Money } from "../planoData";
 import { type Prices } from "../usePrices";
 import Note from "../Note";
@@ -122,13 +123,14 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
           </div>
         </Card>
       )}
+      <PrimeirosPassos money={money} onIr={(tela, anchor) => onFin(tela, undefined, anchor)} onLaunch={onLaunch} />
       {hasMoney ? (
         <HomeHero {...money} start={money.cfg.nwStart ?? null} onPat={() => onFin("bens")} onMes={toMes}>
           <PlanoCard data={plano} onOpen={() => onTab("plano")} />
         </HomeHero>
       ) : (
         <Card>
-          <EmptyState title="Comece pelo mês" text="Importe o extrato do banco ou lance um gasto: o patrimônio, a reserva e as contas aparecem aqui."
+          <EmptyState title="Comece por aqui" text="Siga os primeiros passos ou lance um gasto: o patrimônio, a reserva e as contas aparecem aqui."
             action={onLaunch && <Button variant="primary" icon={<Plus size={18} aria-hidden="true" />} onClick={onLaunch}>Lançar</Button>} />
         </Card>
       )}

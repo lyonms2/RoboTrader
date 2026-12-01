@@ -9,6 +9,7 @@ label.fi-drop { display: flex; flex-direction: column; align-items: center; gap:
 .fi-cola textarea, .fi-cola input { width: 100%; max-width: none; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); } .fi-cola input { height: 48px; }
 .fi-falta code { font-size: var(--fs-sm); color: var(--text); overflow-wrap: anywhere; background: none; padding: 0; }
 .fi-err { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--neg-soft); color: #ff8f87; font-size: var(--fs-sm); }
+.fi-aviso { display: flex; gap: 10px; margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--warn); font-size: var(--fs-sm); line-height: 1.45; } .fi-aviso svg { flex: none; margin-top: 1px; }
 .fi-info { margin: 0; padding: 12px 14px; border-radius: var(--r-md); background: var(--info-soft); color: #a9c8ff; font-size: var(--fs-sm); line-height: 1.45; }
 .fi-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); } .fi-form .wide { grid-column: 1 / -1; }
 .fi-form label { gap: 6px; font-size: var(--fs-sm); color: var(--text-2); min-width: 0; }

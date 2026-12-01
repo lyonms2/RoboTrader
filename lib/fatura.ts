@@ -97,7 +97,7 @@ export type Pergunta =
   | { id: string; kind: "ausente"; m: string; g: Gasto } // lancada na fatura e nao veio no arquivo
   | { id: string; kind: "subAusente"; sub: CardSub; v: number };
 export type Nova = { linha: Linha; ext: string; cat: string; auto?: Gasto }; // auto = continuacao de uma parcela que o proprio banco ja trouxe
-export type Analise = { novas: Nova[]; perguntas: Pergunta[]; ja: Linha[]; pagamentos: Linha[]; exts: Map<Linha, string> };
+export type Analise = { novas: Nova[]; perguntas: Pergunta[]; ja: Linha[]; pagamentos: Linha[]; exts: Map<Linha, string>; parcial: boolean }; // parcial = boa parte do que estava lancado nao veio (fatura parcial ou de outro cartao)
 
 export function analisar(card: Card, fm: string, linhas: Linha[], months: Record<string, MonthDoc>, setup: GastosSetup): Analise {
   const seen: Record<string, number> = {};
@@ -172,20 +172,24 @@ export function analisar(card: Card, fm: string, linhas: Linha[], months: Record
   for (const { m, g } of items)
     if (!usados.has(g.id) && !isCardCredit(g) && fatOf(card, g) === fm && !ja.some((l) => exts.get(l) === g.ext)) perguntas.push({ id: `aus:${g.id}`, kind: "ausente", m, g });
   for (const g of cobr) if (!subsUsadas.has(g.sub!) && !ja.some((l) => parecido(l.desc, g.desc) && igual(l.v, g.v))) perguntas.push({ id: `subaus:${g.sub}`, kind: "subAusente", sub: card.subs!.find((s) => s.id === g.sub)!, v: g.v });
-  return { novas, perguntas, ja, pagamentos, exts };
+  // metade ou mais do que estava na fatura nao veio: o arquivo deve ser parcial ou de outro cartao
+  const faltou = perguntas.filter((p) => p.kind === "ausente" || p.kind === "subAusente").length;
+  const achou = perguntas.filter((p) => p.kind === "assinatura" || (p.kind === "mesma" && fatOf(card, p.g) === fm)).length + ja.length;
+  return { novas, perguntas, ja, pagamentos, exts, parcial: faltou >= 2 && faltou >= achou };
 }
 
 // ---------- respostas ----------
 // mesma: "banco"/"meu" = e a mesma (com o valor de quem); parcela: "sim"; assinatura: "sim" (so este mes) / "novo" (daqui em diante);
 // ausente: manter / proxima / apagar; subAusente: manter / pular / cancelar; "outra" = nao e a mesma
 export type Resposta = "banco" | "meu" | "sim" | "novo" | "outra" | "manter" | "proxima" | "apagar" | "pular" | "cancelar";
-export function sugestao(p: Pergunta): Resposta {
+// parcial: nada que estava lancado e mexido sem a pessoa escolher
+export function sugestao(p: Pergunta, parcial = false): Resposta {
   switch (p.kind) {
     case "mesma": return "banco";
     case "parcela": return "sim";
     case "assinatura": return p.difValor ? "novo" : "sim";
-    case "ausente": return "proxima";
-    case "subAusente": return "pular";
+    case "ausente": return parcial ? "manter" : "proxima";
+    case "subAusente": return parcial ? "manter" : "pular";
   }
 }
 
@@ -211,7 +215,7 @@ export function aplicar(card: Card, fm: string, a: Analise, resp: Record<string,
   });
   const catDe = (l: Linha) => (l.tipo === "encargo" ? "Impostos e tarifas" : categorize(l.desc, false, opt.setup.rules, opt.setup.ownName).cat);
   for (const p of a.perguntas) {
-    const r = resp[p.id] ?? sugestao(p);
+    const r = resp[p.id] ?? sugestao(p, a.parcial);
     if (r === "outra" && "linha" in p) { por(criar(p.linha, catDe(p.linha), p.linha.desc)); continue; }
     if (p.kind === "mesma") {
       const l = p.linha, naFat = fatOf(card, p.g) === fm;

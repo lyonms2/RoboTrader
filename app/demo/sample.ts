@@ -3,14 +3,26 @@ import { DEFAULT_CONFIG } from "@/lib/types";
 import { EMPTY_SETUP, addMonths, monthOf, todayBR, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import type { Demo } from "../Dashboard";
 
-export function sampleDemo(member: boolean): Demo {
+// kind: normal; apertado (atrasos e sobra negativa); novo (quase sem dados)
+export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo" = "normal"): Demo {
   const t = todayBR();
   const m = monthOf(t);
   const prev = addMonths(m, -1);
   const d = (mm: string, day: number) => `${mm}-${String(day).padStart(2, "0")}`;
-  const months: Record<string, MonthDoc> = {
+  const old = (mm: string, k: string): MonthDoc => ({ items: [
+    { id: `${k}1`, d: d(mm, 5), desc: "Salario", v: 5200, tipo: "receita", cat: "Salario", io: "in" },
+    { id: `${k}2`, d: d(mm, 10), desc: "Aluguel", v: 1200, tipo: "gasto", cat: "Moradia" },
+    { id: `${k}3`, d: d(mm, 12), desc: "Supermercado", v: 1640, tipo: "gasto", cat: "Mercado" },
+    { id: `${k}4`, d: d(mm, 15), desc: "Conta de luz", v: 128, tipo: "gasto", cat: "Contas (luz, agua, internet)" },
+    { id: `${k}5`, d: d(mm, 15), desc: "Emprestimo pessoal", v: 480, tipo: "gasto", cat: "Emprestimos" },
+    { id: `${k}6`, d: d(mm, 20), desc: "Farmacia e outros", v: kind === "apertado" ? 2100 : 1400, tipo: "gasto", cat: "Saude" },
+  ] });
+  const months: Record<string, MonthDoc> = kind === "novo" ? {} : {
+    [addMonths(m, -3)]: old(addMonths(m, -3), "x"),
+    [addMonths(m, -2)]: old(addMonths(m, -2), "y"),
     [prev]: { items: [
       { id: "p1", d: d(prev, 5), desc: "Salario", v: 5200, tipo: "receita", cat: "Salario", io: "in" },
+      ...(kind === "apertado" ? [{ id: "p9", d: d(prev, 22), desc: "Conserto", v: 3600, tipo: "gasto" as const, cat: "Transporte" }] : []),
       { id: "p2", d: d(prev, 10), desc: "Aluguel", v: 1200, tipo: "gasto", cat: "Moradia" },
       { id: "p3", d: d(prev, 12), desc: "Supermercado", v: 640, tipo: "gasto", cat: "Mercado" },
       { id: "p4", d: d(prev, 15), desc: "Conta de luz", v: 132.4, tipo: "gasto", cat: "Contas (luz, agua, internet)" },
@@ -38,8 +50,15 @@ export function sampleDemo(member: boolean): Demo {
     loans: [{ id: "l1", name: "Empréstimo pessoal", parcela: 480, n: 24, first: addMonths(m, -6), dueDay: 15, paidBefore: 5 }],
     recvs: [{ id: "r1", name: "Pessoa A", kind: "emprestei", parcela: 200, n: 5, first: addMonths(m, -1), dueDay: 20, gotBefore: 1 }],
   };
-  const cfg = { ...DEFAULT_CONFIG, finance: [
-    { id: "i1", kind: "caixa" as const, name: "Cofrinho", balance: 6100, balanceAt: Date.now() - 40 * 86_400_000, cdiPct: 100, reserva: true },
+  if (kind !== "novo") {
+    const nxt = addMonths(m, 2);
+    setup.accounts = [{ id: "c", name: "Conta", balance: kind === "apertado" ? 300 : 1420, at: t }];
+    setup.goals = [{ id: "g1", name: "Viagem", target: 6000, saved: 500, by: addMonths(m, 8) }];
+    setup.fixos.push({ id: "f5", desc: "IPVA", v: 2900, cat: "Impostos e tarifas", dia: 10, once: true, start: nxt, end: nxt, due: d(nxt, 10) });
+    if (kind === "apertado") setup.fixos.push({ id: "f6", desc: "Boleto do curso", v: 340, cat: "Educacao", dia: 12, once: true, start: prev, end: prev, due: d(prev, 12) });
+  } else Object.assign(setup, { fixos: [], loans: [], recvs: [], budgets: {}, cards: [] });
+  const cfg = { ...DEFAULT_CONFIG, finance: kind === "novo" ? [] : [
+    { id: "i1", kind: "caixa" as const, name: "Cofrinho", balance: kind === "apertado" ? 1800 : 6100, balanceAt: Date.now() - 40 * 86_400_000, cdiPct: 100, reserva: true },
     { id: "i2", kind: "outro" as const, name: "Previdência", value: 3200 },
     { id: "b1", kind: "bem" as const, name: "Carro", value: 38000, bemType: "veiculo" as const },
   ] };

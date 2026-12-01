@@ -6,7 +6,7 @@ import {
 // Avisos da Visao geral: so fatos da conta da pessoa (financas). Nunca "compre" ou "venda".
 // kind: agenda = tem data; problema = da para corrigir; dado = falta informacao (nao e problema de dinheiro); dica = so para saber
 export type AlertKind = "agenda" | "problema" | "dado" | "dica";
-export type SmartAlert = { id: string; kind: AlertKind; prio: 1 | 2 | 3; tone: "warn" | "info"; who: string; text: string; fin: "lanc" | "cards" | "bens" | "invest" | "recv" };
+export type SmartAlert = { id: string; kind: AlertKind; prio: 1 | 2 | 3; tone: "warn" | "info"; who: string; text: string; v?: number; fin: "lanc" | "cards" | "bens" | "invest" | "recv" };
 type Upcoming = { d: string; desc: string; v: number; late: boolean };
 
 const num = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });

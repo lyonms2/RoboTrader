@@ -331,7 +331,7 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
 
       {rc > 0 && <Review months={months} setup={setup} invest={invest} count={rc} />}
 
-      <Fold title="Contas do mês" count={lateN || undefined} countTone="neg" defaultOpen={toPayN > 0 || !bills.length}
+      <Fold id="mes-contas" title="Contas do mês" count={lateN || undefined} countTone="neg" defaultOpen={toPayN > 0 || !bills.length}
         meta={bills.length ? `${bills.length - pending.length} de ${bills.length} pagas` : undefined}
         action={onFixo && <Button variant="link" size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => onFixo(null, "fixo")}>conta</Button>}>
         {bills.length > 0 ? (
@@ -375,7 +375,7 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
       <BudgetCard months={months} setup={setup} m={m} onCard={onCard} />
 
       {cats.length > 0 && (
-        <Fold title="Por categoria" meta={`${brl(s.gastos)} em gastos`}>
+        <Fold id="mes-cat" title="Por categoria" meta={`${brl(s.gastos)} em gastos`}>
           <UiCard>
             <figure className="viz">
               <figcaption className="small muted">{prevAvg.n ? <><i className="tick-key" /> média dos {prevAvg.n} meses anteriores · </> : ""}toque para filtrar os lançamentos</figcaption>
@@ -914,7 +914,7 @@ export function Review({ months, setup, invest, count }: { months: Record<string
     setBusy(false);
   };
   return (
-    <Fold title="Para revisar" count={count} countTone="warn" defaultOpen>
+    <Fold id="mes-revisar" title="Para revisar" count={count} countTone="warn" defaultOpen>
       <UiCard className="review small">
       <ul>
         {invMissing > 0 && <li>{invMissing} {invMissing > 1 ? "movimentos" : "movimento"} de investimento sem destino: o dinheiro sai da conta e não entra em nenhum investimento.</li>}
@@ -1838,7 +1838,7 @@ function BudgetCard({ months, setup, m, onCard }: { months: Record<string, Month
     </div>
   );
   return (
-    <Fold title="Orçamento" defaultOpen={hot} count={list.filter(([c, lim]) => isGasto(c) && (spent[c] ?? 0) > lim).length || undefined} countTone="neg"
+    <Fold id="mes-orc" title="Orçamento" defaultOpen={hot} count={list.filter(([c, lim]) => isGasto(c) && (spent[c] ?? 0) > lim).length || undefined} countTone="neg"
       meta={list.length ? `${brl(totalSpent)} de ${brl(totalLim)}` : undefined}
       action={<Button variant="link" size="sm" icon={adding ? undefined : <Plus size={14} aria-hidden="true" />} onClick={() => setAdding(!adding)}>{adding ? "fechar" : "categoria"}</Button>}>
       {adding && (

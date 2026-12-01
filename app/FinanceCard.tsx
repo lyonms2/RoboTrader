@@ -384,7 +384,7 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
 
       <Dividends rows={rows} fin={fin} />
 
-      <Fold title="Metas" count={(setup.goals ?? []).length || undefined} countTone="neutral"><GoalsCard setup={setup} rows={rows} /></Fold>
+      <Fold id="metas" title="Metas" count={(setup.goals ?? []).length || undefined} countTone="neutral"><GoalsCard setup={setup} rows={rows} /></Fold>
 
       <Fold title="Imóveis e veículos" meta={bens.length ? brl(bensTotal) : "nenhum"} defaultOpen={bemEdit !== undefined || bens.length > 0}>
       <section className="card">

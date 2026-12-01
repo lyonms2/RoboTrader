@@ -1,31 +1,28 @@
 "use client";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowDownLeft, Bitcoin, Bot, CalendarClock, CheckCircle2, ChevronRight, Coins, CreditCard, Lightbulb, ListChecks, PiggyBank, Plus, Repeat, TrendingDown, TrendingUp, TriangleAlert, Wallet, X } from "lucide-react";
 import { allocOf } from "@/lib/positions";
 import { allocationBlocks, walletNotices } from "@/lib/allocation";
 import { walletAddresses, walletKey } from "@/lib/addresses";
 import { DEFAULT_PARAMS, decide } from "@/lib/strategy";
 import { SYMBOLS, type AppConfig, type LatestDoc, type FichaDoc, type LighterSyncDoc, type WalletDoc } from "@/lib/types";
-import { HomeHero, MoneyMix, NetWorthBlock, NextPayments, type Ctx } from "../OverviewBlocks";
+import { HomeHero, MoneyMix, NetWorthBlock, NextPayments } from "../OverviewBlocks";
 import { Button, Card, EmptyState, List, ListRow, Section, Stat, Stats } from "../ui";
 import { useShowCrypto } from "../cryptoPref";
 import type { Sub as FinSub } from "../FinanceCard";
-import { reviewCount, saveSetup, upcoming, budgetAlerts } from "../gastosShared";
-import { buildAlerts } from "@/lib/alerts";
-import type { NetWorthDoc } from "@/lib/patrimonio";
-import { monthIncomes, accountBalance, fixoActive, recvStatus, fixoReajPending, investFlows } from "@/lib/gastos";
-import { financeSummary } from "@/lib/financeMath";
+import { saveSetup } from "../gastosShared";
+import { PlanoCard } from "../PlanoCard";
+import { usePlano, type Money } from "../planoData";
 import { type Prices } from "../usePrices";
 import Note from "../Note";
 import { TabId, ago, fmt, fmtPx, fmtQty, openPnl, ordered, pnlClass, priceOf, signed } from "./util";
 
 // Visao geral: patrimonio, o que fazer hoje, alocacao e posicoes do robo
-export type Money = Ctx & { nwHist: NetWorthDoc[] };
 // Visao geral: patrimonio, o que fazer hoje, o mes e os proximos pagamentos, evolucao e, depois, o robo e a cripto
 export function Overview({ member, askCrypto, cfg, latest, prices, wallet, fichas, sync, onTab, money, onFin, onLaunch }: {
   member?: boolean; askCrypto?: (v: boolean) => void; // membro que ainda nao disse se usa cripto: cartao no topo
   cfg: AppConfig; latest: LatestDoc[]; prices: Prices; wallet: WalletDoc | null; fichas: FichaDoc | null;
-  sync: LighterSyncDoc | null; onTab: (t: TabId) => void; money: Money; onFin: (s: FinSub | "loans" | "recv", open?: string) => void; onLaunch?: () => void;
+  sync: LighterSyncDoc | null; onTab: (t: TabId) => void; money: Money; onFin: (s: FinSub | "loans" | "recv", open?: string, anchor?: string) => void; onLaunch?: () => void;
 }) {
   const params = { ...DEFAULT_PARAMS, reentry: cfg.reentry };
   const showCrypto = useShowCrypto();
@@ -49,7 +46,7 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
   const realized = Object.values(cfg.realized ?? {}).reduce((a, b) => a + b, 0);
 
   // O que fazer hoje: sinais do robo, acoes das fichas e avisos da carteira
-  type Todo = { tone: "buy" | "sell" | "warn" | "info"; who: string; text: string; tab: TabId; fin?: FinSub | "loans" | "recv"; prio?: number; id?: string; open?: string };
+  type Todo = { tone: "buy" | "sell" | "warn" | "info"; who: string; text: string; tab: TabId; fin?: FinSub | "loans" | "recv"; prio?: number; id?: string; open?: string; anchor?: string };
   const todo: Todo[] = [];
   // Sinais do robo: uma linha so (os detalhes ficam na aba Robo). Previas nao entram aqui
   const sigs: { coin: string; sell: boolean; usd: number }[] = [];
@@ -71,59 +68,11 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
   if (wallet) for (const n of walletNotices(wallet)) if (n.level !== "info") todo.push({ tone: "warn", who: "Carteira", prio: 3, text: n.text, tab: "carteira" });
   if (unknown && !member) todo.push({ tone: "info", who: "Robô", prio: 3, text: "há posição sem preço médio: informe-o em Carteira > Meus tokens para ver o lucro", tab: "sinais" });
   if (sync?.shorts.length) todo.push({ tone: "warn", who: "Lighter", prio: 3, text: `posição vendida (${sync.shorts.join(", ")}) fica fora da conta`, tab: "carteira" });
-  // Financas: so recalcula quando os dados de financas mudam (nao a cada atualizacao de preco do cripto, a cada 30 s)
-  const finTodo = useMemo(() => {
-    const todo: Todo[] = [];
-    // Financas: pagamentos vencidos e pontos para revisar
-    const upList = upcoming(money.months, money.setup);
-    for (const p of upList.filter((x) => x.late))
-      todo.push({ tone: "warn", who: "Pagar", prio: 1, id: `late:${p.desc}:${p.d}`, text: !p.loan && !p.card && !p.once
-        ? `${p.desc} costuma sair até o dia ${p.d.slice(8, 10)} e ainda não veio no extrato (R$\u00a0${fmt(p.v)})`
-        : `${p.desc}: R$\u00a0${fmt(p.v)} venceu em ${new Date(`${p.d}T12:00:00`).toLocaleDateString("pt-BR")}`, tab: "financas", fin: p.loan ? "loans" : p.card ? "cards" : "lanc" });
-    for (const r of money.setup.recvs ?? []) {
-      const st = recvStatus(r, money.months);
-      if (st.late) todo.push({ tone: "warn", who: "Receber", text: `${r.name}: ${st.late} ${st.late > 1 ? "parcelas atrasadas" : "parcela atrasada"} (R$\u00a0${fmt(st.lateV)})`, tab: "financas", fin: "recv" });
-    }
-    for (const b of budgetAlerts(money.months, money.setup))
-      todo.push({ tone: "warn", who: "Cartão", text: `${b.c.name}: R$\u00a0${fmt(b.used, 0)} na fatura aberta, ${fmt(b.pct * 100, 0)}% do planejado (R$\u00a0${fmt(b.c.budget!, 0)})`, tab: "financas", fin: "cards" });
-    {
-      const cm = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 7);
-      for (const f of money.setup.fixos) if (fixoActive(f, cm) && fixoReajPending(f, cm))
-        todo.push({ tone: "info", who: "Fixo", text: `${f.desc} reajusta este mês: atualize o novo valor em Mês > Contas do mês`, tab: "financas", fin: "lanc" });
-    }
-    // entrada fixa que costuma cair e ainda nao veio
-  {
-    const t0 = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
-    const cm = t0.slice(0, 7);
-    for (const b of monthIncomes(cm, money.months[cm]?.items ?? [], money.setup, money.months))
-      if (!b.paid && b.d < t0) todo.push({ tone: "info", who: "Receber", prio: 2, id: `inc:${b.ref}:${cm}`, tab: "financas", fin: "lanc",
-        text: `${b.desc} costuma cair até o dia ${b.d.slice(8, 10)} e ainda não veio no extrato (R$\u00a0${fmt(b.v)})` });
-  }
-  // cofrinho sem conferir com o app do banco ha mais de 30 dias (o estimado vai se afastando do real)
-  {
-    const t0 = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
-    for (const it of money.cfg.finance ?? []) {
-      if (it.kind !== "caixa" || it.ignore) continue;
-      const lastCheck = it.checks?.[it.checks.length - 1]?.d ?? "";
-      const atDay = it.balanceAt ? new Date(it.balanceAt - 3 * 3_600_000).toISOString().slice(0, 10) : "";
-      const last = lastCheck > atDay ? lastCheck : atDay;
-      if (!last) continue;
-      const dd = Math.floor((Date.parse(`${t0}T12:00:00Z`) - Date.parse(`${last}T12:00:00Z`)) / 86_400_000);
-      if (dd > 30) todo.push({ tone: "info", who: "Cofrinho", prio: 2, id: `chk:${it.id}:${t0.slice(0, 7)}`, tab: "financas", fin: "invest", open: it.id,
-        text: `Confira o saldo de ${it.name} no app do banco (última conferência há ${dd} dias)` });
-    }
-  }
-  const rc = reviewCount(money.months, money.setup);
-    if (rc) todo.push({ tone: "info", who: "Finanças", text: `${rc} ${rc > 1 ? "pontos" : "ponto"} para revisar nos lançamentos (para os números ficarem certos)`, tab: "financas", fin: "lanc" });
-
-    // Avisos inteligentes das financas
-    const acctNow = accountBalance(money.months, money.setup);
-    const summary = financeSummary(money.cfg.finance ?? [], money.fin, money.wallet, money.spend?.value ?? money.cfg.monthlyCost, acctNow?.value, investFlows(money.months));
-    for (const x of buildAlerts({ months: money.months, setup: money.setup, up: upList, saldo: acctNow?.value ?? null, avg: money.spend, reserve: summary.reserve, reserveMonths: summary.reserveMonths, hist: money.nwHist }))
-      todo.push({ tone: x.tone, who: x.who, text: x.text, tab: "financas", fin: x.fin, prio: x.prio, id: x.id });
-    return todo;
-  }, [money.months, money.setup, money.cfg, money.fin, money.wallet, money.spend, money.nwHist]);
-  todo.push(...finTodo);
+  // Financas: so o que tem data; problemas, dados a arrumar e dicas ficam em Meu plano
+  const plano = usePlano(money);
+  const primeiro = plano.problemas[0]?.id; // o nº 1 ja aparece no cartao da situacao
+  for (const x of plano.agenda) if (!x.problema || x.problema !== primeiro)
+    todo.push({ tone: x.tone, who: x.who, text: x.text, tab: "financas", fin: x.go === "plano" ? "lanc" : x.go, prio: 1, id: x.id, open: x.open, anchor: x.anchor });
   // Contra poluicao: tira os dispensados neste mes, os mais urgentes primeiro, no maximo 4 (o resto em "ver todos")
   const nowMonth = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 7);
   const idOf = (t: Todo) => t.id ?? (t.tab === "financas" ? `${t.who}:${t.text}` : null);
@@ -142,7 +91,7 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
   const alloc = allocOf(cfg);
   const pctOf = (v: number) => (total ? `${fmt((v / total) * 100, 1)}%` : "");
   const hasMoney = !!(cfg.finance?.length || Object.keys(money.months).length || money.setup.cards.length || money.setup.loans.length);
-  const go = (t: Todo) => (t.fin ? onFin(t.fin, t.open) : onTab(t.tab));
+  const go = (t: Todo) => (t.fin ? onFin(t.fin, t.open, t.anchor) : onTab(t.tab));
   const toMes = () => onFin("lanc");
   // numeros do cripto (dolar): carteira e, para o dono, o robo
   const usd = (v: number, tone?: boolean) => <span className={`ui-money size-md${tone ? ` ${pnlClass(v)}` : ""}`}>{tone ? signed(v) : `$${fmt(v)}`}</span>;
@@ -174,7 +123,9 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
         </Card>
       )}
       {hasMoney ? (
-        <HomeHero {...money} start={money.cfg.nwStart ?? null} onPat={() => onFin("bens")} onMes={toMes} />
+        <HomeHero {...money} start={money.cfg.nwStart ?? null} onPat={() => onFin("bens")} onMes={toMes}>
+          <PlanoCard data={plano} onOpen={() => onTab("plano")} />
+        </HomeHero>
       ) : (
         <Card>
           <EmptyState title="Comece pelo mês" text="Importe o extrato do banco ou lance um gasto: o patrimônio, a reserva e as contas aparecem aqui."
@@ -184,7 +135,7 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
 
       <div className="home-two">
         <Section title="Para hoje" count={visible.length}
-          info={<>Os mais urgentes primeiro. Toque num item para ver os detalhes; o X esconde o aviso até o mês que vem.{member ? "" : " Sinais do robô valem só no fechamento diário (21:00 de Brasília)."}</>}
+          info={<>Só o que tem data. O resto (problemas, dados a arrumar e dicas) fica em Meu plano. Toque num item para abrir; o X esconde o aviso até o mês que vem.{member ? "" : " Sinais do robô valem só no fechamento diário (21:00 de Brasília)."}</>}
           action={visible.length > LIMIT && <Button variant="link" size="sm" onClick={() => setAllTodo(!allTodo)}>{allTodo ? "ver menos" : "ver todos"}</Button>}>
           {visible.length ? (
             <List>
@@ -200,7 +151,7 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
               })}
             </List>
           ) : (
-            <Card><p className="home-empty"><CheckCircle2 size={16} aria-hidden="true" /> Tudo em dia: nenhum pagamento vencido, nenhum sinal novo e nenhum aviso.</p></Card>
+            <Card><p className="home-empty"><CheckCircle2 size={16} aria-hidden="true" /> Nada para hoje: nenhum outro pagamento vencido ou vencendo.</p></Card>
           )}
         </Section>
 

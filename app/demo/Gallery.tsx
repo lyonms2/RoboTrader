@@ -5,7 +5,7 @@ import Dashboard from "../Dashboard";
 import { Badge, Button, Card, EmptyState, InfoTip, List, ListRow, Money, Progress, Section, Segmented, Sheet, Skeleton, Stat, Stats } from "../ui";
 import { sampleDemo } from "./sample";
 
-type View = "pecas" | "dono" | "membro";
+type View = "pecas" | "dono" | "membro" | "apertado" | "novo";
 
 export default function Gallery() {
   const [view, setView] = useState<View | null>(null);
@@ -16,9 +16,9 @@ export default function Gallery() {
     <>
       <div style={{ padding: "12px 20px 0", maxWidth: 960, margin: "0 auto" }}>
         <Segmented label="Demonstração" value={view} onChange={go}
-          options={[{ id: "pecas", label: "Peças" }, { id: "dono", label: "Painel (dono)" }, { id: "membro", label: "Painel (membro)" }]} />
+          options={[{ id: "pecas", label: "Peças" }, { id: "dono", label: "Painel (dono)" }, { id: "membro", label: "Painel (membro)" }, { id: "apertado", label: "Apertado" }, { id: "novo", label: "Novo" }]} />
       </div>
-      {view === "pecas" ? <Pieces /> : <Dashboard key={view} demo={sampleDemo(view === "membro")} />}
+      {view === "pecas" ? <Pieces /> : <Dashboard key={view} demo={sampleDemo(view !== "dono", view === "apertado" || view === "novo" ? view : "normal")} />}
     </>
   );
 }

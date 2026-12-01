@@ -2,7 +2,7 @@
 // Blocos da Visao geral (patrimonio, mes e proximos pagamentos, evolucao). Separados da aba Financas para a Visao geral
 // abrir sem baixar o codigo das outras abas.
 import { deleteField, doc, setDoc } from "firebase/firestore";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { db } from "@/lib/firebaseClient";
 import { P } from "@/lib/paths";
 import { GROUPS, cdiYear, financeSummary, type FinGroup } from "@/lib/financeMath";
@@ -88,8 +88,8 @@ export type Ctx = {
 };
 
 // Topo do Inicio: patrimonio liquido em destaque (a conta fica no "i") e os numeros do mes em carrossel
-export function HomeHero({ cfg, fin, wallet, spend, debt, months, setup, nwHist = [], start = null, onPat, onMes }: Ctx & {
-  nwHist?: NetWorthDoc[]; start?: string | null; onPat: () => void; onMes: () => void;
+export function HomeHero({ cfg, fin, wallet, spend, debt, months, setup, nwHist = [], start = null, onPat, onMes, children }: Ctx & {
+  nwHist?: NetWorthDoc[]; start?: string | null; onPat: () => void; onMes: () => void; children?: ReactNode; // entre o liquido e os numeros do mes
 }) {
   const showCrypto = useShowCrypto();
   const items = cfg.finance ?? [];
@@ -135,6 +135,8 @@ export function HomeHero({ cfg, fin, wallet, spend, debt, months, setup, nwHist 
         </div>
         {wallet && !s.usd && <p className="home-hero-warn">Falta o dólar: Atualizar cotações em Patrimônio &gt; Investimentos.</p>}
       </Card>
+
+      {children}
 
       <Stats scroll cols={s.cost > 0 ? 5 : 4}>
         <Stat label="Reserva" value={<Money value={s.reserve} size="md" />}

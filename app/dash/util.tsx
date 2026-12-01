@@ -51,7 +51,7 @@ export function NumInput({ value, onChange }: { value: number; onChange: (v: num
   );
 }
 
-export type TabId = "geral" | "financas" | "sinais" | "carteira" | "tokens" | "operacoes" | "ajuda";
+export type TabId = "geral" | "plano" | "financas" | "sinais" | "carteira" | "tokens" | "operacoes" | "ajuda";
 // Sub-abas de Cripto (continuam sendo "abas" por dentro, para os links da Visao geral abrirem direto a certa)
 export const CRYPTO_TABS: TabId[] = ["sinais", "carteira", "tokens", "operacoes"];
 

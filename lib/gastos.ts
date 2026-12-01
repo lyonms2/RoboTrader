@@ -434,10 +434,26 @@ export function commitments(months: Record<string, MonthDoc>, setup: GastosSetup
     return { m, cards, loans };
   });
 }
+// Meses fechados com lancamentos inteiros. Os do comeco que vieram pela metade ficam fora das medias: o primeiro mes que so
+// comeca depois do dia 7, ou um mes inicial com menos de 35% do movimento dos seguintes (comecou a usar o site no meio)
+export function mesesCheios(months: Record<string, MonthDoc>, current = monthOf(todayBR())) {
+  const l = Object.keys(months).filter((m) => m < current).sort().map((m) => {
+    const conta = months[m].items.filter((g) => !g.card);
+    const s = summarize(months[m].items, { m, months });
+    return { m, v: s.gastos + s.receitas, dia: conta.reduce((d, g) => (g.d < d ? g.d : d), `${m}-99`).slice(8) };
+  }).filter((x) => x.v > 0);
+  let i = 0;
+  while (i < l.length - 1) {
+    const depois = l.slice(i + 1, i + 4);
+    const media = depois.reduce((t, x) => t + x.v, 0) / depois.length;
+    if ((i === 0 && Number(l[0].dia) > 7) || l[i].v < media * 0.35) i++; else break;
+  }
+  return l.slice(i).map((x) => x.m);
+}
 // Media de gastos dos ultimos 3 meses fechados que tem lancamentos (usada na reserva de emergencia)
 export function avgMonthly(months: Record<string, MonthDoc>, current = monthOf(todayBR())) {
   // so meses com saidas da conta (compras no cartao sozinhas nao contam: elas entram quando a fatura e paga)
-  const keys = Object.keys(months).filter((m) => m < current && summarize(months[m].items, { m, months }).gastos > 0).sort().slice(-3);
+  const keys = mesesCheios(months, current).filter((m) => summarize(months[m].items, { m, months }).gastos > 0).slice(-3);
   if (!keys.length) return null;
   return { value: keys.reduce((s, m) => s + summarize(months[m].items, { m, months }).gastos - umaVezDe(months[m].items, "gasto"), 0) / keys.length, months: keys.length };
 }

@@ -184,6 +184,20 @@ const fixAl = { id: 'al', desc: 'Aluguel', v: 1200, cat: 'Moradia', dia: 10, sta
   const s = (al) => pil(inp(three((m) => [rec(m), gst(m, 4000)]), S({ plan: { sobraAlvo: al } })), 'sobra').estado;
   eq('sobra alvo', [s(undefined), s(0.2), s(0.3)], ['ok', 'ok', 'atencao']);
   eq('meses de reserva', [3, 6, 12].map((n) => pil(inp({}, S(), { spend: 3000, reserve: 12000, reserveMeta: n }), 'reserva').estado), ['ok', 'atencao', 'atencao']); }
+// ---- mes inicial pela metade
+{ const meio = { '2026-09': { items: [g('2026-09-29', 'Pix', 170.88, 'receita', 'Pix recebido', { io: 'in' }), g('2026-09-30', 'Pix', 170.88, 'gasto', 'Pix e transferencias')] } };
+  const m = { ...meio, ...M({ '2026-10': [rec('2026-10'), gst('2026-10', 3000)], '2026-11': [rec('2026-11'), gst('2026-11', 4000)] }) };
+  eq('fora das medias', [P.base(m).meses, P.base(m).renda, P.base(m).gastos, G.avgMonthly(m).value], [['2026-10', '2026-11'], 5000, 3500, 3500]);
+  const comeco = M({ '2026-09': [rec('2026-09'), gst('2026-09', 3000)], '2026-10': [rec('2026-10'), gst('2026-10', 3000)], '2026-11': [rec('2026-11'), gst('2026-11', 3000)] });
+  eq('mes inteiro continua', P.base(comeco).n, 3);
+  eq('comecou dia 20', G.mesesCheios({ '2026-10': { items: [g('2026-10-20', 'x', 3000, 'gasto', 'Mercado')] }, '2026-11': { items: [gst('2026-11', 3000)] } }), ['2026-11']);
+  eq('unico mes nao some', G.mesesCheios({ '2026-11': { items: [gst('2026-11', 3000)] } }), ['2026-11']);
+  eq('mes fraco no meio nao sai', G.mesesCheios(M({ '2026-09': [rec('2026-09')], '2026-10': [g('2026-10-02', 'x', 10, 'gasto', 'Mercado')], '2026-11': [rec('2026-11')] })), ['2026-09', '2026-10', '2026-11']); }
+// ---- primeira fatura pela metade
+{ const c = { id: 'c', name: 'C', closeDay: 1, dueDay: 10 };
+  const buy = (m, v) => gst(m, v, { card: 'c' });
+  const mk = (v) => line(P.projecao(inp(M({ '2026-09': [rec('2026-09'), buy('2026-09', v), gst('2026-09', 900)], '2026-10': [rec('2026-10'), buy('2026-10', 400), gst('2026-10', 900)], '2026-11': [rec('2026-11'), buy('2026-11', 600), gst('2026-11', 900)] }), S({ cards: [c] }))), 2, 'card:c');
+  eq('primeira fatura', [mk(50), mk(350)], [-500, -450]); }
 // ---- fechamento do mes
 { const F = require(D + '/fechamento.js');
   const months = M({ '2026-09': [rec('2026-09'), gst('2026-09', 1000), g('2026-09-03', 'Cinema', 200, 'gasto', 'Lazer e viagem')], '2026-10': [rec('2026-10'), gst('2026-10', 1000), g('2026-10-03', 'Cinema', 200, 'gasto', 'Lazer e viagem')],

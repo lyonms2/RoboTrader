@@ -12,6 +12,8 @@ import { useShowCrypto } from "../cryptoPref";
 import type { Sub as FinSub } from "../FinanceCard";
 import { saveSetup } from "../gastosShared";
 import { PlanoCard } from "../PlanoCard";
+import FechamentoSheet, { FechamentoAviso } from "../Fechamento";
+import { isReadOnly } from "@/lib/paths";
 import PrimeirosPassos from "../PrimeirosPassos";
 import { usePlano, type Money } from "../planoData";
 import { type Prices } from "../usePrices";
@@ -27,6 +29,9 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
 }) {
   const params = { ...DEFAULT_PARAMS, reentry: cfg.reentry };
   const showCrypto = useShowCrypto();
+  const [fx, setFx] = useState<string | null>(null); // fechamento do mes aberto
+  const [visto, setVisto] = useState(false);
+  const marca = (m: string) => { if (!isReadOnly()) void saveSetup({ plan: { ...money.setup.plan, fechado: m } }, ["plan"]).catch(() => undefined); };
   const [allTodo, setAllTodo] = useState(false);
   // Posicoes do robo e lucro aberto
   let open = 0;
@@ -127,6 +132,7 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
       {hasMoney ? (
         <HomeHero {...money} start={money.cfg.nwStart ?? null} onPat={() => onFin("bens")} onMes={toMes}>
           <PlanoCard data={plano} onOpen={() => onTab("plano")} />
+          {!visto && <FechamentoAviso money={money} onVer={(m) => { setFx(m); marca(m); }} onFechar={(m) => { setVisto(true); marca(m); }} />}
         </HomeHero>
       ) : (
         <Card>
@@ -134,6 +140,8 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
             action={onLaunch && <Button variant="primary" icon={<Plus size={18} aria-hidden="true" />} onClick={onLaunch}>Lançar</Button>} />
         </Card>
       )}
+
+      <FechamentoSheet money={money} mes={fx} onMes={setFx} onClose={() => { setFx(null); setVisto(true); }} />
 
       <div className="home-two">
         <Section title="Para hoje" count={visible.length}

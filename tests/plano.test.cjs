@@ -184,6 +184,21 @@ const fixAl = { id: 'al', desc: 'Aluguel', v: 1200, cat: 'Moradia', dia: 10, sta
   const s = (al) => pil(inp(three((m) => [rec(m), gst(m, 4000)]), S({ plan: { sobraAlvo: al } })), 'sobra').estado;
   eq('sobra alvo', [s(undefined), s(0.2), s(0.3)], ['ok', 'ok', 'atencao']);
   eq('meses de reserva', [3, 6, 12].map((n) => pil(inp({}, S(), { spend: 3000, reserve: 12000, reserveMeta: n }), 'reserva').estado), ['ok', 'atencao', 'atencao']); }
+// ---- fechamento do mes
+{ const F = require(D + '/fechamento.js');
+  const months = M({ '2026-09': [rec('2026-09'), gst('2026-09', 1000), g('2026-09-03', 'Cinema', 200, 'gasto', 'Lazer e viagem')], '2026-10': [rec('2026-10'), gst('2026-10', 1000), g('2026-10-03', 'Cinema', 200, 'gasto', 'Lazer e viagem')],
+    '2026-11': [rec('2026-11'), gst('2026-11', 1500), g('2026-11-20', 'Conserto', 700, 'gasto', 'Transporte', { umaVez: true })], '2026-12': [rec('2026-12')] });
+  const hist = [['2026-10-30', 1000, 500, 100], ['2026-11-29', 1800, 400, 300]].map(([day, net, dividas, reserva]) => ({ t: 0, day, bens: net + dividas, dividas, net, byGroup: { reserva } }));
+  const f = F.fechamento(months, S({ budgets: { Mercado: 1200 }, fixos: [{ id: 'n', desc: 'Net', v: 99, cat: 'Moradia', dia: 9 }] }), '2026-11', hist);
+  eq('meses fechados', F.mesesFechados(months), ['2026-11', '2026-10', '2026-09']);
+  eq('totais', [f.entrou, f.saiu, f.sobrou, f.ant.sobrou], [5000, 2200, 2800, 3800]);
+  eq('subiu', f.subiu.map((x) => [x.cat, x.dif]), [['Transporte', 700], ['Mercado', 500]]);
+  eq('caiu', f.caiu.map((x) => [x.cat, x.dif]), [['Lazer e viagem', -200]]);
+  eq('unicos, orcamento e abertas', [f.unicos, f.orcamento.length, f.abertas.map((x) => x.desc)], [700, 1, ['Net']]);
+  eq('patrimonio', [f.foto.fim.net - f.foto.ini.net, f.foto.fim.reserva - f.foto.ini.reserva], [800, 200]);
+  eq('sem foto perto do fim', F.fechamento(months, S(), '2026-11', [hist[0]]).foto, null);
+  eq('evolucao', f.evol.map((x) => x.sobrou), [3800, 3800, 2800]);
+  eq('primeiro mes: sem comparar', [F.fechamento(months, S(), '2026-09').ant, F.fechamento(months, S(), '2026-09').subiu], [null, []]); }
 // foto do patrimonio
 { const { withoutCrypto } = require(D + '/patrimonio.js');
   const h = withoutCrypto({ t: 1, day: 'x', bens: 1000, dividas: 100, net: 900, byGroup: { cripto: 200, dolar: 50, conta: 750 } });

@@ -55,7 +55,7 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     setup.accounts = [{ id: "c", name: "Conta", balance: kind === "apertado" ? 300 : 1420, at: t }];
     setup.goals = [{ id: "g1", name: "Viagem", target: 6000, saved: 500, by: addMonths(m, 8) }];
     setup.fixos.push({ id: "f5", desc: "IPVA", v: 2900, cat: "Impostos e tarifas", dia: 10, once: true, start: nxt, end: nxt, due: d(nxt, 10) });
-    if (kind === "apertado") setup.fixos.push({ id: "f6", desc: "Boleto do curso", v: 340, cat: "Educacao", dia: 12, once: true, start: prev, end: prev, due: d(prev, 12) });
+    if (kind === "apertado") setup.fixos.push({ id: "f7", desc: "Vale Alimentação", v: 800, cat: "Outras entradas", dia: 5, entrada: true }, { id: "f6", desc: "Boleto do curso", v: 340, cat: "Educacao", dia: 12, once: true, start: prev, end: prev, due: d(prev, 12) });
   } else Object.assign(setup, { fixos: [], loans: [], recvs: [], budgets: {}, cards: [] });
   const cfg = { ...DEFAULT_CONFIG, finance: kind === "novo" ? [] : [
     { id: "i1", kind: "caixa" as const, name: "Cofrinho", balance: kind === "apertado" ? 1800 : 6100, balanceAt: Date.now() - 40 * 86_400_000, cdiPct: 100, reserva: true },

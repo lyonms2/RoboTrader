@@ -92,14 +92,14 @@ export function minhaRenda(rows: FinRow[], fin: FinanceDoc | null, doc: ProvDoc 
 
 // Concentracao da renda: por empresa (ITSA3 e ITSA4 sao a mesma) ou por tipo. Fracoes somam 1
 export const TIPO_NOME: Record<TipoPapel, string> = { acao: "Ações", fii: "Fundos imobiliários", etf: "ETFs", bdr: "BDRs", outro: "Outros" };
-export function concentracao(linhas: LinhaRenda[], por: "empresa" | "tipo") {
+export function concentracao(linhas: LinhaRenda[], por: "empresa" | "tipo" | "setor", setorDe?: (tk: string) => string | null) {
   const g: Record<string, { v: number; tks: string[] }> = {};
   for (const l of linhas) {
     if (!(l.total > 0)) continue;
-    const k = por === "empresa" ? l.tk.slice(0, 4) : l.tipo;
+    const k = por === "empresa" ? l.tk.slice(0, 4) : por === "tipo" ? l.tipo : l.tipo === "fii" || l.tipo === "etf" || l.tipo === "bdr" ? TIPO_NOME[l.tipo] : setorDe?.(l.tk) ?? "Setor não encontrado";
     (g[k] ??= { v: 0, tks: [] }).v += l.total;
     g[k].tks.push(l.tk);
   }
   const tot = Object.values(g).reduce((s, x) => s + x.v, 0);
-  return Object.entries(g).map(([k, x]) => ({ k, nome: por === "tipo" ? TIPO_NOME[k as TipoPapel] : x.tks.sort().join(" e "), v: r2(x.v), p: tot > 0 ? x.v / tot : 0 })).sort((a, b) => b.v - a.v);
+  return Object.entries(g).map(([k, x]) => ({ k, nome: por === "tipo" ? TIPO_NOME[k as TipoPapel] : por === "setor" ? k : x.tks.sort().join(" e "), v: r2(x.v), p: tot > 0 ? x.v / tot : 0 })).sort((a, b) => b.v - a.v);
 }

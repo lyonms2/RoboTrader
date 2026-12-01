@@ -206,6 +206,11 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Vendeu o papel? O que ele pagou nos últimos 12 meses continua no total, mas fora dos percentuais.",
       "Se os 12 meses passam de 1,5 vez a mediana dos 3 anos anteriores, o site avisa \"fora do padrão\" e a renda esperada usa a mediana.",
     ], tips: ["É estimativa antes de imposto, com fonte e data na tela. Não é recomendação de investimento."] },
+    { title: "Dá para contar com ele? (dados da CVM)", steps: [
+      "Em Dividendos, toque numa ação: o site mostra quanto a empresa pagou e lucrou em cada ano, em quantos anos pagou e quantas quedas teve.",
+      "O aviso amarelo aparece quando ela pagou mais do que lucrou, pagou num ano de prejuízo ou pagou mais de 1,5 vez a mediana dos 4 anos anteriores.",
+      "\"Saúde da empresa\" mostra lucro, caixa das operações e dívida líquida do último ano fechado. Em banco, seguradora e bolsa a dívida líquida não se aplica.",
+    ], tips: ["São fatos das demonstrações entregues à CVM, com o ano na tela. O site não dá nota nem diz o que comprar ou vender."] },
     { title: "Importar o extrato da B3", steps: [
       "Na Área do Investidor da B3, em Extratos, baixe em Excel a Movimentação (desde a primeira compra, se puder) e a Posição de hoje.",
       "Em Patrimônio → Investimentos, no bloco Dividendos, toque em \"Importar extrato\" e escolha os arquivos juntos.",

@@ -4,8 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
+    "build": "npm test && next build",
+    "start": "next start",
+    "test": "tsc -p tsconfig.test.json && node tests/plano.test.cjs"
   },
   "dependencies": {
     "firebase": "12.19.0",

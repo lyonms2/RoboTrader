@@ -14,7 +14,7 @@ const START: string[] = [
   "Cadastre seus cartões, as compras parceladas e as assinaturas (Patrimônio → Cartões).",
   "Cadastre as contas de todo mês: aluguel, luz, internet (Mês → Contas do mês → + conta).",
   "Cadastre investimentos e bens (Patrimônio → Investimentos).",
-  "Pronto: o Início passa a mostrar patrimônio, avisos e o que vence.",
+  "Pronto: o Início mostra o patrimônio e o que vence, e Meu plano mostra como você está e o que corrigir.",
 ];
 
 const TOPICS: { group: string; items: Topic[] }[] = [
@@ -118,7 +118,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
     { title: "Planejar quanto gastar na fatura de um cartão", steps: [
       "Em Patrimônio → Cartões, toque no lápis ao lado do cartão (ou em \"alterar\" no Orçamento do Mês).",
       "Preencha \"Planejado por fatura\" (ex.: R$ 1.500) e salve.",
-      "A fatura mostra a barra do planejado e o Início avisa aos 80%.",
+      "A fatura mostra a barra do planejado e Meu plano avisa: aos 80% em \"Bom saber\", acima de 100% em \"O que corrigir\".",
     ], tips: ["É outro jeito de olhar as mesmas compras: não se soma ao orçamento por categoria."] },
     { title: "Criar uma meta de economia", steps: [
       "Em Patrimônio → Investimentos, abra \"Metas\" e toque em \"+ nova meta\".",
@@ -166,7 +166,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Para acertar: em Patrimônio → Investimentos, toque no cofrinho e use \"Conferir com o app do banco\": digite o valor que o app mostra hoje. Ele vira o novo saldo e o site mostra a diferença.",
       "Conferindo duas vezes (com alguns dias entre elas), o site calcula quanto do CDI rendeu de verdade e sugere \"usar X%\". Se o app mostra o saldo já sem IR, escolha \"Líquido\".",
       "Diferença grande quase sempre é um movimento que não está ligado ao cofrinho: ligue o lançamento no Mês (categoria Investimento, com o destino).",
-    ], tips: ["O Início lembra de conferir quando passa de 30 dias da última conferência."] },
+    ], tips: ["Meu plano lembra de conferir (em \"Arrumar os dados\") quando passa de 30 dias da última conferência."] },
     { title: "Alocação alvo: organizar os aportes", steps: [
       "Em Patrimônio → Investimentos (ou Mais → Alocação alvo), toque em \"Definir alvo\" e escolha a % de cada classe: renda fixa, ações, FIIs... A soma precisa dar 100%.",
       "\"Preencher com a carteira de hoje\" copia as % atuais como ponto de partida; ajuste do seu jeito. O site não sugere números.",
@@ -183,6 +183,25 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Em Patrimônio → Investimentos, abra \"Imóveis e veículos\" e toque em \"+ novo bem\".",
       "Informe o valor estimado e, se quiser, quanto valoriza ou deprecia por ano.",
     ] },
+  ] },
+  { group: "Meu plano", items: [
+    { title: "Ver como estou e o que corrigir", steps: [
+      "Abra Meu plano (menu lateral no computador; Mais → Meu plano no celular, ou o cartão \"Sua situação\" do Início).",
+      "Situação: 5 pilares (sobra do mês, contas em dia, dívidas, reserva e metas). Toque num deles para ver a conta e as faixas.",
+      "O que corrigir: do mais grave ao mais caro. O botão abre o lugar do conserto, e o problema some sozinho quando os dados mostram que resolveu.",
+      "\"Adiar\" esconde por 7, 15 ou 30 dias; ele fica em \"Adiados\" até voltar.",
+      "Arrumar os dados: o que falta para os números ficarem certos (extrato velho, lançamento para revisar, cofrinho sem conferir).",
+    ], tips: ["\"Faltam dados\" não é problema: é preciso ter 2 meses fechados com entradas e saídas.", "As faixas dos pilares são do site, não são norma oficial."] },
+    { title: "Próximos 12 meses e o \"E se?\"", steps: [
+      "O gráfico mostra quanto deve sobrar nas contas no fim de cada mês. Barra vermelha: o mês fecha no negativo.",
+      "Toque num mês para ver a conta: entradas, contas fixas, parcelas, faturas e o dia a dia (média dos 3 últimos meses).",
+      "\"E se eu gastar menos?\" e \"E uma parcela nova?\" simulam a mudança. O traço claro é a previsão sem a simulação, e nada é gravado.",
+    ], tips: ["É uma estimativa. Se aparecer o aviso amarelo, as entradas cadastradas estão acima do que entrou de verdade: confira as entradas fixas."] },
+    { title: "Seguir (ou mudar) o passo a passo", steps: [
+      "A ordem sugerida é: pôr as contas em dia, a dívida mais cara, a reserva, as metas e investir na sua alocação.",
+      "Cada passo mostra o mês previsto e quanto vai por mês. \"Não cabe\" quer dizer que a meta passa do prazo.",
+      "Toque em \"mudar a ordem\" para subir, descer ou pular um passo. \"Voltar à ordem sugerida\" desfaz.",
+    ], tips: ["Informe os juros dos empréstimos para o site saber qual é o mais caro.", "É organização dos seus próprios números, não recomendação de investimento."] },
   ] },
   { group: "Início e avisos", items: [
     { title: "Ler o Início", steps: [

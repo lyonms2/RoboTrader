@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { ArrowDownLeft, Bitcoin, Bot, CalendarClock, CheckCircle2, ChevronRight, Coins, CreditCard, Lightbulb, ListChecks, PiggyBank, Plus, Repeat, TrendingDown, TrendingUp, TriangleAlert, Wallet, X } from "lucide-react";
+import { ArrowDownLeft, Bitcoin, Bot, CalendarClock, CheckCircle2, ChevronRight, Coins, Lightbulb, Plus, TrendingDown, TrendingUp, TriangleAlert, Wallet, X } from "lucide-react";
 import { allocOf } from "@/lib/positions";
 import { allocationBlocks, walletNotices } from "@/lib/allocation";
 import { walletAddresses, walletKey } from "@/lib/addresses";
@@ -227,12 +227,8 @@ type Kind = { icon: ReactNode; tone: "pos" | "neg" | "warn" | "info" | "brand" }
 function kindOf(t: { tone: "buy" | "sell" | "warn" | "info"; who: string }): Kind {
   const s = 18;
   switch (t.who) {
-    case "Pagar": return { icon: <CalendarClock size={s} />, tone: "warn" };
+    case "Pagar": case "Vence": return { icon: <CalendarClock size={s} />, tone: "warn" };
     case "Receber": return { icon: <ArrowDownLeft size={s} />, tone: "pos" };
-    case "Cartão": return { icon: <CreditCard size={s} />, tone: "neg" };
-    case "Fixo": return { icon: <Repeat size={s} />, tone: "info" };
-    case "Cofrinho": return { icon: <PiggyBank size={s} />, tone: "pos" };
-    case "Finanças": return { icon: <ListChecks size={s} />, tone: "info" };
     case "Robô": return { icon: <Bot size={s} />, tone: t.tone === "sell" ? "neg" : t.tone === "buy" ? "pos" : "brand" };
     case "Tokens": return { icon: <Coins size={s} />, tone: "brand" };
     case "Carteira": case "Lighter": return { icon: <Wallet size={s} />, tone: "warn" };

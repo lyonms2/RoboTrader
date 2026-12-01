@@ -431,7 +431,7 @@ button.link { background: none; border: 0; color: var(--accent); padding: 0 0 0 
 .ranges { flex-wrap: wrap; justify-content: flex-end; }
 
 /* Cartoes e emprestimos */
-.k-cards { background: var(--g-reserva); } .k-loans { background: var(--g-rendafixa); }
+.k-cards { background: var(--g-reserva); }
 .mbars.twelve { grid-template-columns: repeat(12, 1fr); gap: 4px; height: 140px; }
 .stack-col { display: flex; flex-direction: column-reverse; justify-content: flex-start; height: 100%; gap: 2px; }
 .stack-col .mbar-fill { border-radius: 0; }

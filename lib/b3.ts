@@ -322,10 +322,3 @@ export function desfazerB3(doc: ProvDoc, items: FinItem[]) {
   const { de: _d, ate: _a, ultima: _u, ...resto } = doc;
   return { doc: { ...resto, ops: limpa(doc.ops), prov: limpa(doc.prov), ...(u.de ? { de: u.de } : {}), ...(u.ate ? { ate: u.ate } : {}), ultima: null } as ProvDoc, items: list, mantidos };
 }
-
-// Recebido nos ultimos 365 dias, pelo extrato (sem amortizacao, que devolve o proprio dinheiro)
-export function recebidoB3(doc: ProvDoc, hoje: string) {
-  const de = new Date(Date.parse(`${hoje}T12:00:00Z`) - 365 * 86_400_000).toISOString().slice(0, 10);
-  const l = Object.values(doc.prov).flat().filter((p) => p.t !== "amortizacao" && p.d > de && p.d <= hoje);
-  return { total: r2(l.reduce((s, p) => s + p.v, 0)), n: l.length };
-}

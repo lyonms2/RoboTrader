@@ -6,10 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, FileUp, TriangleAlert } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { P } from "@/lib/paths";
-import { newId, todayBR } from "@/lib/gastos";
+import { newId } from "@/lib/gastos";
 import type { FinItem } from "@/lib/types";
 import type { Aba } from "@/lib/xlsx";
-import { PROV_VAZIO, aplicarB3, desfazerB3, juntar, lerB3, perguntas, provar, recebidoB3, sugestaoB3, type Leitura, type PergB3, type ProvDoc, type RespB3 } from "@/lib/b3";
+import { PROV_VAZIO, aplicarB3, desfazerB3, juntar, lerB3, perguntas, provar, sugestaoB3, type Leitura, type PergB3, type ProvDoc, type RespB3 } from "@/lib/b3";
 import { guardWrite } from "./gastosShared";
 import { ask, tell } from "./Dialog";
 import { Button, brl, fmt } from "./ui";
@@ -21,10 +21,10 @@ const clean = <T,>(o: T): T => JSON.parse(JSON.stringify(o));
 const DEMO = () => typeof location !== "undefined" && location.pathname === "/demo"; // a demonstracao nao tem banco
 // config/proventos: o que veio do extrato. null = ainda carregando
 export function useProventos() {
-  const [d, setD] = useState<ProvDoc | null>(() => (DEMO() ? PROV_VAZIO : null));
+  const [d, setD] = useState<ProvDoc | null>(() => (DEMO() ? (window as { demoProv?: ProvDoc }).demoProv ?? PROV_VAZIO : null));
   useEffect(() => {
     try {
-      return onSnapshot(doc(db(), P("config/proventos")), (s) => setD({ ...PROV_VAZIO, ...(s.data() as Partial<ProvDoc> | undefined) }), () => setD(DEMO() ? PROV_VAZIO : null));
+      return onSnapshot(doc(db(), P("config/proventos")), (s) => setD({ ...PROV_VAZIO, ...(s.data() as Partial<ProvDoc> | undefined) }), () => { if (!DEMO()) setD(null); });
     } catch { setD(PROV_VAZIO); return undefined; }
   }, []);
   return d;
@@ -42,7 +42,6 @@ async function grava(p: ProvDoc, items: FinItem[]) {
 export function ExtratoInfo({ dados, items }: { dados: ProvDoc | null; items: FinItem[] }) {
   const [busy, setBusy] = useState(false);
   if (!dados?.ate) return null;
-  const r = recebidoB3(dados, todayBR());
   const run = async () => {
     const u = desfazerB3(dados, items);
     if (!u || !(await ask("Desfazer a última importação do extrato da B3? Os movimentos e as mudanças dela na carteira saem."))) return;
@@ -54,7 +53,7 @@ export function ExtratoInfo({ dados, items }: { dados: ProvDoc | null; items: Fi
     setBusy(false);
   };
   return (
-    <p className="mes-line">Extrato da B3 de {dBR(dados.de ?? dados.ate)} a {dBR(dados.ate)}: {brl(r.total)} em {r.n} {r.n === 1 ? "pagamento" : "pagamentos"} nos últimos 12 meses.
+    <p className="mes-line">Extrato da B3 de {dBR(dados.de ?? dados.ate)} a {dBR(dados.ate)}.
       {dados.ultima && <> <Button variant="link" size="sm" disabled={busy} onClick={() => void run()}>desfazer a importação de {new Date(dados.ultima.at).toLocaleDateString("pt-BR")}</Button></>}</p>
   );
 }

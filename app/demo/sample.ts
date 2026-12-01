@@ -1,4 +1,5 @@
 // Dados ficticios para a pagina de demonstracao (so em desenvolvimento). Nada aqui e de ninguem
+import type { ProvDoc } from "@/lib/b3";
 import { DEFAULT_CONFIG, type FinanceDoc } from "@/lib/types";
 import { EMPTY_SETUP, addMonths, monthOf, todayBR, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import type { Demo } from "../Dashboard";
@@ -61,7 +62,7 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
   const ha = (dias: number) => Date.now() - dias * 86_400_000;
   const papelDemo = !member && kind === "normal";
   const papeis = [
-    { id: "a1", kind: "acao" as const, name: "ENMO3", ticker: "ENMO3", qty: 240, avg: 20.9, since: ha(200) },
+    { id: "a1", kind: "acao" as const, name: "ENMO3", ticker: "ENMO3", qty: 240, avg: 20.9, since: ha(700) },
     { id: "a2", kind: "acao" as const, name: "BAMO4", ticker: "BAMO4", qty: 300, avg: 11.2, since: ha(900) },
     { id: "a3", kind: "acao" as const, name: "FIMO11", ticker: "FIMO11", qty: 30, avg: 95.5 },
   ];
@@ -72,6 +73,19 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     BAMO4: cot("Banco Modelo", 12.4, "acao", serie(30, 50, () => 0.088)),
     FIMO11: cot("Fundo Modelo", 95.9, "fii", serie(30, 50, () => 0.77)),
   } };
+  // extrato ficticio: ENMO3 e BAMO4 (e uma que ja foi vendida); FIMO11 fica sem extrato
+  const diaHa = (n: number) => new Date(ha(n)).toISOString().slice(0, 10);
+  const demoProv: ProvDoc = {
+    ops: { ENMO3: [{ k: "1", d: diaHa(700), t: "compra", q: 240, v: 5016 }], BAMO4: [{ k: "2", d: diaHa(900), t: "compra", q: 300, v: 3360 }] },
+    prov: {
+      ENMO3: ([[10, 139.2, "dividendo"], [100, 112.8, "jcp"], [190, 108, "dividendo"], [280, 102, "dividendo"], [380, 96, "dividendo"]] as const).map(([n, v, t]) => ({ k: `e${n}`, d: diaHa(n), v, t, q: 240 })),
+      BAMO4: Array.from({ length: 20 }, (_, i) => ({ k: `b${i}`, d: diaHa(12 + i * 30), v: 26.5, t: "jcp" as const, q: 300 })),
+      VEMO3: [{ k: "v", d: diaHa(250), v: 40, t: "dividendo" as const, q: 50 }],
+    },
+    nomes: { VEMO3: "Vendida Modelo" }, de: diaHa(900), ate: diaHa(10),
+    ultima: { at: ha(5), ks: ["e10"], antes: [], depois: [], novos: [] },
+  };
+  if (typeof window !== "undefined") (window as { demoProv?: ProvDoc }).demoProv = papelDemo ? demoProv : undefined;
   const cfg = { ...DEFAULT_CONFIG, finance: kind === "novo" ? [] : [
     { id: "i1", kind: "caixa" as const, name: "Cofrinho", balance: kind === "apertado" ? 1800 : 6100, balanceAt: Date.now() - 40 * 86_400_000, cdiPct: 100, reserva: true },
     { id: "i2", kind: "outro" as const, name: "Previdência", value: 3200 },

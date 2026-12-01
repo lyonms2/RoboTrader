@@ -199,16 +199,18 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Informe o preço médio e a data da compra e salve.",
       "O bloco \"Comparação com o CDI\" mostra quanto rendeu (com proventos) e quanto o mesmo dinheiro teria rendido a 100% do CDI.",
     ], tips: ["Comprou em várias datas? Use a data da primeira compra: a comparação fica aproximada. Menos de 3 meses diz pouco."] },
-    { title: "Proventos: o que você recebeu e o ritmo normal", steps: [
-      "Em Patrimônio → Investimentos, toque na ação ou no FII e informe a data da compra: o bloco \"Proventos\" só conta o que veio depois dela.",
-      "\"Recebido (estimado)\" usa a quantidade de hoje e a data ex, o primeiro dia em que quem compra já não recebe. O dinheiro cai depois dessa data.",
+    { title: "Dividendos: quanto você recebe e de onde vem", steps: [
+      "Em Patrimônio → Investimentos, o bloco \"Dividendos\" mostra o que caiu em 12 meses, a média por mês e quanto isso cobre do seu gasto.",
+      "Com o extrato da B3, vale o que caiu de verdade. Sem ele, o site estima pela data ex (o primeiro dia em que quem compra já não recebe) e precisa da data da compra.",
+      "Toque num mês para ver o valor e num papel para ver cada pagamento. \"De onde vem a renda\" mostra quanto depende de cada empresa ou tipo.",
+      "Vendeu o papel? O que ele pagou nos últimos 12 meses continua no total, mas fora dos percentuais.",
       "Se os 12 meses passam de 1,5 vez a mediana dos 3 anos anteriores, o site avisa \"fora do padrão\" e a renda esperada usa a mediana.",
     ], tips: ["É estimativa antes de imposto, com fonte e data na tela. Não é recomendação de investimento."] },
     { title: "Importar o extrato da B3", steps: [
       "Na Área do Investidor da B3, em Extratos, baixe em Excel a Movimentação (desde a primeira compra, se puder) e a Posição de hoje.",
-      "Em Patrimônio → Investimentos, toque em \"Importar extrato da B3\" e escolha os arquivos juntos.",
+      "Em Patrimônio → Investimentos, no bloco Dividendos, toque em \"Importar extrato\" e escolha os arquivos juntos.",
       "Responda o que for diferente do que você cadastrou e confira a prova: a quantidade calculada precisa bater com a sua posição na B3.",
-      "Importe. Reimportar o mesmo período não duplica, e \"desfazer a importação\" fica logo acima de Proventos.",
+      "Importe. Reimportar o mesmo período não duplica, e \"desfazer a importação\" fica no próprio bloco Dividendos.",
     ], tips: ["O arquivo é lido no seu aparelho e não é enviado: só os movimentos que você importar ficam na sua conta.", "A leitura está em teste: o que o site não entende aparece na tela e fica de fora."] },
     { title: "Cadastrar bens (imóvel, veículo)", steps: [
       "Em Patrimônio → Investimentos, abra \"Imóveis e veículos\" e toque em \"+ novo bem\".",

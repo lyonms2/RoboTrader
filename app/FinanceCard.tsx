@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { db } from "@/lib/firebaseClient";
 import { P } from "@/lib/paths";
 import { GROUPS, compareCdi, dayBR, financeSummary, impliedCdiPct, irRate, tesouroOptions, type FinGroup, type FinRow, type Flow } from "@/lib/financeMath";
-import { mesesDaJanela, recebido12m, ritmo } from "@/lib/proventos";
 import type { AppConfig, FinanceDoc, FinItem, FinKind, WalletDoc } from "@/lib/types";
 import { INVEST_CAT, goalStatus, type Goal, accountBalance, accountsOf, addMonths, dirOf, investFlows, monthLabel, monthOf, newId, todayBR, type Account, type Gasto, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import GastosCard, { guardWrite, AccountForm, AccountsPanel, FixoForm, monthSnapshot, saveSetup, PayableForm } from "./GastosCard";
@@ -15,12 +14,13 @@ import Note from "./Note";
 import { BalanceEq, FinBar } from "./OverviewBlocks";
 export { NetWorthBlock } from "./OverviewBlocks";
 import ExportData from "./ExportData";
-import ExtratoB3, { ExtratoInfo, useProventos } from "./ExtratoB3";
+import Dividendos from "./Dividendos";
+import ExtratoB3, { useProventos } from "./ExtratoB3";
 import ShoppingList from "./ShoppingList";
 import Allocation from "./Allocation";
 import { useShowCrypto } from "./cryptoPref";
 import { Badge, Button, Card as UiCard, EmptyState, Fold, InfoTip, List, ListRow, Money, Progress, Section, Segmented, Sheet, Stat, Stats } from "./ui";
-import { Bitcoin, CalendarClock, CreditCard, FileUp, House, Landmark, PiggyBank, Plus, RefreshCw, UserRound } from "lucide-react";
+import { Bitcoin, CalendarClock, CreditCard, House, Landmark, PiggyBank, Plus, RefreshCw, UserRound } from "lucide-react";
 // membro: dados em users/{uid}/ (o dono exporta tambem as operacoes manuais)
 const isMemberBase = () => P("").startsWith("users/");
 // Resumo = ver como esta; Lancamentos = unico lugar onde o dinheiro se move; Contas e bens = unico lugar com saldos e cadastros
@@ -33,7 +33,6 @@ const brl = (v: number, d = 2) => `R$\u00a0${fmt(v, d)}`;
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "-" : ""}R$\u00a0${fmt(Math.abs(v))}`;
 const pnlClass = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
-const short = (n: string) => (n.length > 48 ? `${n.slice(0, 46)}...` : n);
 const pctS = (v: number, d = 1) => `${fmt(v * 100, d)}%`;
 // Numero no formato brasileiro: "5.000,50" e "5.000" (milhar) ou "0,35" / "0.35" (decimal)
 export function parse(s: string) {
@@ -184,7 +183,7 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
   if (sub === "cards" || sub === "loans" || sub === "recv") return <>{nav}<CardsLoans key={sub} part={sub} months={months} setup={setup} invest={items} entry={cardsEntry} setEntry={setCardsEntry} />{entrySheet}</>;
   if (sub === "invest") return (
     <>{nav}<InvestPart items={items} rows={rows} fin={fin} months={months} reserve={s.reserve} reserveMonths={s.reserveMonths}
-      setup={setup} onQuotes={onQuotes} onCheck={saveItem} onExtrato={onChanged}
+      setup={setup} onQuotes={onQuotes} onCheck={saveItem} onExtrato={onChanged} gasto={spend?.value ?? cfg.monthlyCost ?? null}
       alloc={<Allocation byGroup={s.byGroup} reserve={s.reserve} monthlySpend={spend?.value ?? cfg.monthlyCost ?? null} target={cfg.target} reservaMeses={setup.plan?.reservaMeses} showCrypto={showCrypto} onSave={saveTarget} />} edit={invEdit} setEdit={setInvEdit} bemEdit={bemEdit} setBemEdit={setBemEdit} bensTotal={s.bens} onSave={upsert} onRemove={remove} onLanc={() => setSub("lanc")} />{entrySheet}</>
   );
   if (sub === "lanc") return <>{nav}<GastosCard months={months} setup={setup} invest={items} onBens={() => setSub("bens")} onCard={(id) => goEdit("card", id)} onFixo={(id, kind) => setEntry({ type: kind, id })}
@@ -231,9 +230,9 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
 }
 
 // ---------- sub-aba Investimentos: cadastro, carteira, aportes/resgates e proventos ----------
-function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, onQuotes, onCheck, onExtrato, alloc, edit, setEdit, bemEdit, setBemEdit, bensTotal, onSave, onRemove, onLanc }: {
+function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, onQuotes, onCheck, onExtrato, gasto, alloc, edit, setEdit, bemEdit, setBemEdit, bensTotal, onSave, onRemove, onLanc }: {
   items: FinItem[]; rows: FinRow[]; fin: FinanceDoc | null; months: Record<string, MonthDoc>;
-  setup: GastosSetup; reserve: number; reserveMonths: number | null; onQuotes?: () => Promise<void>; onCheck: (it: FinItem) => Promise<void>; onExtrato: () => void; alloc: React.ReactNode;
+  setup: GastosSetup; reserve: number; reserveMonths: number | null; onQuotes?: () => Promise<void>; onCheck: (it: FinItem) => Promise<void>; onExtrato: () => void; gasto: number | null; alloc: React.ReactNode;
   edit: string | null | undefined; setEdit: (id: string | null | undefined) => void;
   bemEdit: string | null | undefined; setBemEdit: (id: string | null | undefined) => void; bensTotal: number;
   onSave: (it: FinItem) => void; onRemove: (it: FinItem) => void; onLanc: () => void;
@@ -279,7 +278,6 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
     <div className="pat-part">
       <div className="pat-inv-acts">
         <Button variant="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setEdit(null)}>Investimento</Button>
-        <Button size="sm" icon={<FileUp size={15} aria-hidden="true" />} onClick={() => setB3(true)}>Importar extrato da B3</Button>
         {onQuotes && <Button size="sm" icon={<RefreshCw size={15} aria-hidden="true" />} disabled={qBusy} title="Ações, FIIs, Tesouro, CDI, IPCA e dólar"
           onClick={async () => { setQBusy(true); try { await onQuotes(); } finally { setQBusy(false); } }}>{qBusy ? "Atualizando..." : "Atualizar cotações"}</Button>}
         {fin && <span className="mes-line">cotações de {new Date(fin.at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>}
@@ -392,8 +390,7 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
       </section>
       </Fold>
 
-      <ExtratoInfo dados={provs} items={items} />
-      <Dividends rows={rows} fin={fin} />
+      <Dividendos rows={rows} fin={fin} dados={provs} items={items} gasto={gasto} onImportar={() => setB3(true)} onEdit={setEdit} />
 
       <Fold id="metas" title="Metas" count={(setup.goals ?? []).length || undefined} countTone="neutral"><GoalsCard setup={setup} rows={rows} /></Fold>
 
@@ -651,85 +648,6 @@ function CdiCard({ rows, fin }: { rows: FinRow[]; fin: FinanceDoc | null }) {
         Valores brutos, antes de IR e taxas. Se comprou em várias datas, a conta usa o preço médio como se tudo tivesse sido comprado
         na data informada, então é aproximada. Proventos contam com a quantidade de hoje; cupons do Tesouro com juros semestrais não
         entram. Cofrinhos não aparecem aqui porque já rendem um % do CDI. Comparar menos de 3 meses diz pouco. Não é recomendação de investimento.
-      </Note>
-    </section>
-  );
-}
-
-// Proventos: estimativa do recebido em 12 meses (so depois da compra) e o ritmo normal de cada papel
-function Dividends({ rows, fin }: { rows: FinRow[]; fin: FinanceDoc | null }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const papers = rows.filter((r) => r.item.kind === "acao" && !r.item.ignore && fin?.quotes?.[(r.item.ticker ?? "").toUpperCase()]);
-  if (!papers.length) return null;
-  const now = Date.now();
-  const months = mesesDaJanela(now).map((m) => ({
-    key: m, year: m.slice(0, 4), v: 0, label: new Date(`${m}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" }).replace(".", ""),
-  }));
-  const list = papers.map((r) => {
-    const q = fin!.quotes[(r.item.ticker ?? "").toUpperCase()];
-    const rt = ritmo(q.divs, now);
-    const got = recebido12m(q.divs, r.item.since, r.item.qty ?? 0, now);
-    for (const p of got?.list ?? []) { const m = months.find((x) => x.key === p.m); if (m) m.v += p.v; }
-    const past = q.divs.filter((d) => d.t <= now);
-    return { r, q, rt, got, last: past[past.length - 1] };
-  }).sort((a, b) => (b.got?.total ?? 0) - (a.got?.total ?? 0) || b.rt.normal * (b.r.item.qty ?? 0) - a.rt.normal * (a.r.item.qty ?? 0));
-  const paying = list.filter((x) => x.rt.ano > 0);
-  const none = list.filter((x) => !(x.rt.ano > 0)).map((x) => x.r.item.ticker);
-  const noDate = paying.filter((x) => !x.got).map((x) => x.r.item.ticker);
-  const odd = paying.filter((x) => x.rt.fora);
-  const max = Math.max(...months.map((m) => m.v), 0);
-  const got = list.reduce((s, x) => s + (x.got?.total ?? 0), 0);
-  const normal = list.reduce((s, x) => s + x.rt.normal * (x.r.item.qty ?? 0), 0);
-  const hov = hover !== null ? months[hover] : null;
-  const src = [...new Set(list.map((x) => x.q.src ?? "Yahoo Finance"))].join(", ");
-  const oldest = Math.min(...list.map((x) => x.q.at));
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>Proventos</h2>
-        <span className="muted small">{paying.length > noDate.length ? `cerca de ${brl(got)} em 12 meses, desde a compra${noDate.length ? ` (sem ${noDate.join(", ")})` : ""}` : "estimativa por papel"}</span>
-      </div>
-      {max > 0 && (
-        <figure className="viz">
-          <figcaption className="small muted">Por mês (data ex) {hov ? `- ${hov.label}/${hov.year}: ${brl(hov.v)}` : ""}</figcaption>
-          <div className="mbars" style={{ "--cols": months.length } as React.CSSProperties} onMouseLeave={() => setHover(null)}>
-            {months.map((m, i) => (
-              <div key={m.key} className={`mbar${hover !== null && hover !== i ? " dim" : ""}`} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} title={`${m.label}/${m.year}: ${brl(m.v)}`}>
-                <span className="mbar-fill" style={{ height: `${max > 0 ? (m.v / max) * 100 : 0}%` }} />
-                <small>{m.label}</small>
-              </div>
-            ))}
-          </div>
-        </figure>
-      )}
-      {odd.map(({ r, rt }) => (
-        <p key={r.item.id} className="prov-odd small"><b>{r.item.ticker}: 12 meses fora do padrão.</b> Pagou {brl(rt.ano, 4)} por cota, {fmt(rt.vezes ?? 0, 1)} vezes a mediana
-          dos 3 anos anteriores ({brl(rt.mediana ?? 0, 4)}). Um valor assim pode não se repetir, então a renda esperada usa a mediana.</p>
-      ))}
-      {paying.length > 0 && <div className="table-scroll">
-        <table className="stack divs">
-          <thead><tr><th>Papel</th><th>Por cota (12 m)</th><th>Sobre o preço de hoje</th><th>Última data ex</th><th>Recebido (estimado)</th><th>Ritmo normal por ano</th></tr></thead>
-          <tbody>
-            {paying.map(({ r, q, rt, got: g, last }) => (
-              <tr key={r.item.id}>
-                <td><b>{r.item.ticker}</b> <span className="tag">{r.kindLabel}</span><div className="muted small">{short(q.name)}</div></td>
-                <td data-label="Por cota (12 m)">{brl(rt.ano, 4)}</td>
-                <td data-label="Sobre o preço de hoje">{pctS(rt.ano / q.price)}</td>
-                <td data-label="Última data ex">{last ? <span className="cell">{new Date(last.t).toLocaleDateString("pt-BR")}<small className="muted">{brl(last.v, 4)} por cota</small></span> : "-"}</td>
-                <td data-label="Recebido (estimado)">{g ? <span className="cell"><b>{brl(g.total)}</b><small className="muted">{g.pagamentos} {g.pagamentos === 1 ? "pagamento" : "pagamentos"}</small></span> : <span className="muted">falta a data da compra</span>}</td>
-                <td data-label="Ritmo normal por ano">{brl(rt.normal * (r.item.qty ?? 0))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>}
-      {normal > 0 && <p className="small">No ritmo normal, com as quantidades de hoje: <b>{brl(normal)}</b> por ano, {brl(normal / 12)} por mês em média. É estimativa, não promessa.</p>}
-      {noDate.length > 0 && <p className="small">Para saber o que você já recebeu, informe a data da compra (toque no papel): <b>{noDate.join(", ")}</b>.</p>}
-      {none.length > 0 && <p className="muted small">Sem proventos nos últimos 12 meses: {none.join(", ")}.</p>}
-      <Note>
-        Data ex é o primeiro dia em que quem compra já não recebe aquele provento; o dinheiro cai depois. Só conta o que tem data ex depois da
-        sua compra, com a quantidade de hoje: se você comprou aos poucos ou vendeu uma parte, o valor é aproximado. Soma dividendos, JCP e
-        rendimentos, antes de imposto. Fonte: {src}, {new Date(oldest).toLocaleDateString("pt-BR")}. Não é recomendação de investimento.
       </Note>
     </section>
   );

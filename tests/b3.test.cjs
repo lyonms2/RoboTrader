@@ -91,7 +91,7 @@ const pos = (linhas, tk = 'ENMO3') => { const l = ler(linhas); return B.posicaoD
   eq('atualizacao igual a posicao nao soma', pos([...base, m('+', '2026-05-01', 'Atualização', EN, 120), m('+', '2026-05-01', 'Atualização', EN, 80, '-', '-', 'CORRETORA B')]).q, 200);
   eq('atualizacao diferente soma', pos([...base, m('+', '2026-05-01', 'Atualização', EN, 15)]).q, 215);
   eq('historia incompleta', [pos([m('-', '2026-04-01', LIQ, EN, 50, 30, 1500), m('+', '2026-05-01', LIQ, EN, 10, 25, 250)]).faltaHist, pos([m('-', '2026-04-01', LIQ, EN, 50, 30, 1500), m('+', '2026-05-01', LIQ, EN, 10, 25, 250)]).avg], [true, null]);
-  eq('amortizacao de FII reduz o custo e nao e renda', (() => { const l = ler([m('+', '2026-01-10', LIQ, FI, 30, 100, 3000), m('+', '2026-02-10', 'Amortização', FI, 30, 2, 60), m('+', '2026-02-10', 'Rendimento', FI, 30, 1, 30)]); const d = B.juntar(B.PROV_VAZIO, l).doc; return [B.posicaoDe(l.ops.FIMO11, l.prov.FIMO11).avg, B.recebidoB3(d, '2026-12-01')]; })(), [98, { total: 30, n: 1 }]);
+  eq('amortizacao de FII reduz o custo e nao e renda', (() => { const l = ler([m('+', '2026-01-10', LIQ, FI, 30, 100, 3000), m('+', '2026-02-10', 'Amortização', FI, 30, 2, 60), m('+', '2026-02-10', 'Rendimento', FI, 30, 1, 30)]); return [B.posicaoDe(l.ops.FIMO11, l.prov.FIMO11).avg, l.prov.FIMO11.map((p) => p.t)]; })(), [98, ['amortizacao', 'rendimento']]);
   eq('resgate zera', pos([...base, m('-', '2026-05-01', 'Resgate', EN, 200, 22, 4400)]).q, 0);
 
   // ---- nao repete

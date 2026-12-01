@@ -26,7 +26,7 @@ export const teveDireito = (since: number, t: number) => diaBR(t) > diaBR(since)
 export function recebido12m(divs: Div[], since: number | undefined, qty: number, now = Date.now()) {
   if (!since) return null;
   const list = divs.filter((d) => d.t > now - ANO && d.t <= now && teveDireito(since, d.t));
-  return { total: list.reduce((s, d) => s + d.v, 0) * qty, pagamentos: list.length, list: list.map((d) => ({ m: mesBR(d.t), v: d.v * qty })) };
+  return { total: list.reduce((s, d) => s + d.v, 0) * qty, pagamentos: list.length, ts: list.map((d) => d.t), list: list.map((d) => ({ m: mesBR(d.t), v: d.v * qty })) };
 }
 
 // Meses que a janela de 365 dias toca, do mais antigo ao atual (12 ou 13)

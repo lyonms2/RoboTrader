@@ -10,6 +10,7 @@ import "./styles/pat.css";
 import "./styles/mais.css";
 import "./styles/plano.css";
 import "./styles/fatura.css";
+import "./styles/dividendos.css";
 import { DialogHost } from "./Dialog";
 
 // Fonte do site (baixada no build e servida pelo proprio site)

@@ -1,6 +1,6 @@
 "use client";
 // Funcoes de financas usadas tambem pela Visao geral (ficam fora dos componentes grandes, que carregam so quando a aba abre)
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
 import { P, isReadOnly } from "@/lib/paths";
 import {
@@ -24,6 +24,15 @@ export const saveMonth = async (m: string, items: Gasto[]) => {
 export const saveSetup = async (s: Partial<GastosSetup>, replace?: (keyof GastosSetup)[]) => {
   guardWrite();
   return setDoc(doc(db(), P("config"), "gastos-setup"), clean(s), replace ? { mergeFields: replace as string[] } : { merge: true });
+};
+
+// Varios meses e o setup de uma vez: ou grava tudo, ou nada
+export const saveBatch = async (meses: Record<string, Gasto[]>, s?: Partial<GastosSetup>, replace?: (keyof GastosSetup)[]) => {
+  guardWrite();
+  const b = writeBatch(db());
+  for (const [m, items] of Object.entries(meses)) b.set(doc(db(), P("config"), `gastos-${m}`), { items: clean([...items].sort((x, y) => x.d.localeCompare(y.d))) });
+  if (s) { const only = replace?.filter((k) => k in s); b.set(doc(db(), P("config"), "gastos-setup"), clean(s), only?.length ? { mergeFields: Object.keys(s) } : { merge: true }); }
+  return b.commit();
 };
 
 // Resumo do mes atual (para a pagina Resumo das Financas)

@@ -1224,8 +1224,9 @@ export function QuickAdd({ months, setup, invest, defaultDate, mode = "conta", o
 }
 
 // Importar extrato OFX ou CSV: tudo e lido no seu navegador; so os lancamentos escolhidos sao gravados
-export function ImportPanel({ months, setup, invest, onDone, mode = "conta" }: {
-  months: Record<string, MonthDoc>; setup: GastosSetup; invest: FinItem[]; onDone: () => void; mode?: "conta" | "cartao";
+export function ImportPanel({ months, setup, invest, onDone, onFatura }: {
+  months: Record<string, MonthDoc>; setup: GastosSetup; invest: FinItem[]; onDone: () => void;
+  onFatura?: (x: { nome: string; raw: Raw[]; banco: string | null }) => void; // o arquivo e uma fatura de cartao
 }) {
   type Row = Raw & { on: boolean; cat: string; tipo: Tipo; inv?: string; payCard?: string; toAcc?: string; dup: "" | "já importado" | "parece repetido" };
   const [rows, setRows] = useState<Row[]>([]);
@@ -1233,7 +1234,7 @@ export function ImportPanel({ months, setup, invest, onDone, mode = "conta" }: {
   const [err, setErr] = useState("");
   const accs = accountsOf(setup);
   const implicit = !setup.accounts?.length; // ainda so existe a "Conta principal" automatica
-  const [dest, setDest] = useState(mode === "cartao" && setup.cards[0] ? `card:${setup.cards[0].id}` : `acc:${accs[0].id}`); // "acc:id", "card:id" ou "new"
+  const [dest, setDest] = useState(`acc:${accs[0].id}`); // "acc:id" ou "new"
   const [cardHint, setCardHint] = useState(false);
   const [newName, setNewName] = useState("");
   const [bank, setBank] = useState<string | null>(null);
@@ -1263,11 +1264,7 @@ export function ImportPanel({ months, setup, invest, onDone, mode = "conta" }: {
     setBank(b);
     // Conta de destino: cartao (fatura), a conta com o nome do banco, a "Conta principal" automatica (vira o banco) ou uma nova
     const pickAccount = (isCard: boolean) => {
-      setCardHint(mode === "conta" && isCard);
-      if (mode === "cartao") {
-        const byName = !b ? undefined : setup.cards.find((c) => plain(c.name).includes(plain(b)) || plain(b).includes(plain(c.name)));
-        return setDest(`card:${(byName ?? setup.cards[0])?.id}`);
-      }
+      setCardHint(isCard);
       const match = b && accs.find((a) => plain(a.name).includes(plain(b)) || plain(b).includes(plain(a.name)));
       if (match) return setDest(`acc:${match.id}`);
       if (implicit || !b) return setDest(`acc:${accs[0].id}`);
@@ -1327,15 +1324,14 @@ export function ImportPanel({ months, setup, invest, onDone, mode = "conta" }: {
   const inn = chosen.filter((r) => r.tipo === "receita").reduce((s, r) => s + Math.abs(r.amount), 0);
   return (
     <div className="fin-form">
-      <p className="small">No app do banco, exporte o extrato ou a fatura em <b>OFX</b> (quase todos os bancos) ou <b>CSV</b> (PicPay, Nubank, Inter, Itaú, Bradesco, BB, C6, Mercado Pago...) e escolha o arquivo.
+      <p className="small">No app do banco, exporte o extrato em <b>OFX</b> (quase todos os bancos) ou <b>CSV</b> (PicPay, Nubank, Inter, Itaú, Bradesco, BB, C6, Mercado Pago...) e escolha o arquivo.
         Ele é lido aqui no navegador; nada é enviado para o banco e nenhuma senha é pedida.</p>
       <div className="row wrapline">
         <label className="file-btn">Escolher arquivo<input type="file" accept=".ofx,.csv,.txt,.qfx" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} /></label>
         <span className="muted small">{file}</span>
         <label>De onde é<select value={dest} onChange={(e) => setDest(e.target.value)}>
-          {mode === "conta" && accs.map((a) => <option key={a.id} value={`acc:${a.id}`}>Conta {renameTo && a.id === "main" ? renameTo : a.name}</option>)}
-          {mode === "cartao" && setup.cards.map((c) => <option key={c.id} value={`card:${c.id}`}>Fatura do cartão {c.name}</option>)}
-          {mode === "conta" && <option value="new">+ nova conta{bank ? `: ${bank}` : ""}</option>}
+          {accs.map((a) => <option key={a.id} value={`acc:${a.id}`}>Conta {renameTo && a.id === "main" ? renameTo : a.name}</option>)}
+          {<option value="new">+ nova conta{bank ? `: ${bank}` : ""}</option>}
         </select></label>
         {dest === "new" && <label>Nome da conta<input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={bank ?? "Nubank, Inter..."} /></label>}
         {rows.length > 0 && <button type="button" className="ghost small-btn" onClick={invert}>inverter sinais</button>}
@@ -1346,7 +1342,7 @@ export function ImportPanel({ months, setup, invest, onDone, mode = "conta" }: {
         </label>
       </div>
       {err && <p className="error small">{err}</p>}
-      {cardHint && <p className="warn small">Este arquivo parece uma fatura de cartão: importe em Patrimônio &gt; Cartões (aqui ficam só as contas).</p>}
+      {cardHint && <p className="warn small">Este arquivo parece uma fatura de cartão (aqui ficam só as contas). {onFatura && <Button size="sm" onClick={() => onFatura({ nome: file, raw: rows, banco: bank })}>Importar como fatura</Button>}</p>}
       {rows.length > 0 && (
         <>
           {info && <p className="muted small">Lido: {info}{bank ? ` - banco: ${bank}` : ""}.</p>}

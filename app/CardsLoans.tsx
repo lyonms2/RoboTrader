@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Landmark, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileUp, Landmark, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Card as UiCard, EmptyState, Fold, List, ListRow, Money, Progress, Section, Sheet, Stat, Stats } from "./ui";
 import {
   CARD_PAY_CAT, RECV_OUT_CAT, accountsOf, addMonths, cardStatus, dayIn, descKey, commitments, debts, faturaItems, faturaMonth, loanDue, loanStatus, prepaidSlots, monthLabel, monthOf, newId, tipoOfCat, todayBR,
@@ -13,7 +13,9 @@ import ReceivablesPart, { RecvSelect } from "./Receivables";
 import { ask, tell } from "./Dialog";
 
 import Note from "./Note";
-import { budgetAlerts } from "./gastosShared";
+import { budgetAlerts, saveBatch } from "./gastosShared";
+import { desfazer } from "@/lib/fatura";
+import FaturaImport from "./FaturaImport";
 export { budgetAlerts };
 const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const brl = (v: number, d = 2) => `R$\u00a0${fmt(v, d)}`;
@@ -52,6 +54,8 @@ function CardsPart({ months, setup, invest, entry, setEntry, owed, com }: {
   // folhas: cadastrar/alterar cartao (vem tambem do "alterar" de outra tela) e nova compra
   const editing = entry.type === "card" ? (entry.id ?? "new") : null;
   const [buy, setBuy] = useState(false);
+  const [imp, setImp] = useState(false);
+  const [impMsg, setImpMsg] = useState("");
   const closeEdit = () => setEntry({ type: "compra", id: null });
   const editCard = editing && editing !== "new" ? cards.find((c) => c.id === editing) : null;
   const saveCard = async (c: Card) => {
@@ -78,7 +82,9 @@ function CardsPart({ months, setup, invest, entry, setEntry, owed, com }: {
           action={<Button variant="primary" icon={<Plus size={18} aria-hidden="true" />} onClick={() => setEntry({ type: "card", id: null })}>Cadastrar cartão</Button>} /></UiCard>
       )}
 
-      {card && st && <FaturaView card={card} st={st} fm={fm} setFm={setFm} months={months} setup={setup} onBuy={() => setBuy(true)} />}
+      {card && st && <FaturaView card={card} st={st} fm={fm} setFm={setFm} months={months} setup={setup} onBuy={() => setBuy(true)} onImport={() => setImp(true)} />}
+      {impMsg && <p className="ls-msg">&#10003; {impMsg}</p>}
+      {card && <Desfazer key={card.id} card={card} fm={fm} months={months} setup={setup} onDone={() => setImpMsg("")} />}
       {card && <p className="mes-line">Devendo nos cartões <b>{brl(owed)}</b> (faturas a pagar e parcelas futuras) · faturas de {monthLabel(next.m)} <b>{brl(next.cards)}</b></p>}
 
       {card && st && (
@@ -95,12 +101,35 @@ function CardsPart({ months, setup, invest, entry, setEntry, owed, com }: {
           {editCard && <Button variant="danger" size="sm" className="pay-remove" onClick={() => removeCard(editCard.id)}>Remover este cartão</Button>}
         </div>}
       </Sheet>
+      <Sheet open={imp} onClose={() => setImp(false)} title="Importar fatura" width={1040}>
+        {imp && card && <FaturaImport months={months} setup={setup} cardId={card.id} onDone={(r) => { setImp(false); if (r) { setSel(r.card); setFm(r.fm); setImpMsg(r.texto); } }} />}
+      </Sheet>
       <Sheet open={buy} onClose={() => setBuy(false)} title="Compra no cartão">
         {buy && card && <div className="ls-form"><QuickAdd mode="cartao" cardId={card.id} months={months} setup={setup} invest={invest} defaultDate={todayBR()}
           onAdded={(cid, d) => { const c = cards.find((x) => x.id === cid); if (c) { setSel(cid); setFm(faturaMonth(c, d)); } }} /></div>}
       </Sheet>
     </div>
   );
+}
+
+// Desfazer a ultima importacao da fatura aberta
+function Desfazer({ card, fm, months, setup, onDone }: { card: Card; fm: string; months: Record<string, MonthDoc>; setup: GastosSetup; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const d = setup.fatImports?.[card.id];
+  if (!d || d.fm !== fm) return null;
+  const run = async () => {
+    if (!await ask(`Desfazer a importação da fatura de ${monthLabel(fm)}? Saem ${d.add.length} lançamentos e o que foi ligado volta a ser como era.`)) return;
+    setBusy(true);
+    const { [card.id]: _x, ...rest } = setup.fatImports ?? {};
+    void _x;
+    try {
+      const ms = desfazer(d, months);
+      await saveBatch(Object.fromEntries(Object.entries(ms).map(([m, md]) => [m, md.items])),
+        { fatImports: rest, ...(d.subs ? { cards: setup.cards.map((c) => (c.id === card.id ? { ...c, subs: d.subs } : c)) } : {}) }, ["fatImports", "cards"]);
+      onDone();
+    } catch (e) { setBusy(false); await tell(`Não desfez: ${String(e)}`); }
+  };
+  return <p className="mes-line">Importada em {new Date(d.at).toLocaleDateString("pt-BR")} <Button variant="link" size="sm" disabled={busy} onClick={() => void run()}>desfazer a importação</Button></p>;
 }
 
 function LoansPart({ months, setup, entry, setEntry, owed, com }: {
@@ -293,8 +322,8 @@ function PayForm({ l, k, months, setup, onDone }: { l: Loan; k: number; months: 
 }
 
 // Fatura em destaque (amostra aprovada): total grande, barra do planejado, fecha/vence, Pagar fatura e Nova compra; embaixo as compras
-function FaturaView({ card, st, fm, setFm, months, setup, onBuy }: {
-  card: Card; st: ReturnType<typeof cardStatus>; fm: string; setFm: (m: string) => void; months: Record<string, MonthDoc>; setup: GastosSetup; onBuy: () => void;
+function FaturaView({ card, st, fm, setFm, months, setup, onBuy, onImport }: {
+  card: Card; st: ReturnType<typeof cardStatus>; fm: string; setFm: (m: string) => void; months: Record<string, MonthDoc>; setup: GastosSetup; onBuy: () => void; onImport: () => void;
 }) {
   const f = st.all.find((x) => x.m === fm);
   const best = bestBuy(card);
@@ -342,6 +371,7 @@ function FaturaView({ card, st, fm, setFm, months, setup, onBuy }: {
         <div className="pat-fatura-acts">
           {f && f.status !== "paga" && <Button variant="primary" onClick={() => setPaying(true)}>Pagar fatura</Button>}
           <Button onClick={onBuy}>Nova compra</Button>
+          <Button icon={<FileUp size={16} aria-hidden="true" />} onClick={onImport}>Importar fatura</Button>
         </div>
       </section>
       {(best || card.limit) && <p className="mes-line">{best ? <>Melhor dia para comprar: <b>dia {best.day}</b> (próximo {dm(best.d)}, paga em {dm(best.due)}, {best.prazo} dias)</> : null}

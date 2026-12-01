@@ -19,11 +19,12 @@ import ScrollHints from "./ScrollHints";
 import Shell, { type MoreItem, type NavId } from "./Shell";
 import LaunchSheet from "./LaunchSheet";
 import type { FinView } from "./FinanceCard";
-import { ArrowLeftRight, Bitcoin, Bot, CircleHelp, RefreshCw, Settings, ShoppingCart, Target, UserRound, Users } from "lucide-react";
+import { ArrowLeftRight, Bitcoin, Bot, CircleHelp, Compass, RefreshCw, Settings, ShoppingCart, Target, UserRound, Users } from "lucide-react";
 import { Button, Skeleton } from "./ui";
 import { ShowCrypto } from "./cryptoPref";
 import { CRYPTO_TABS, Modal, TabId, ago, fmt, priceOf } from "./dash/util";
 import { Overview } from "./dash/Overview";
+import type { Money } from "./planoData";
 import { AssetCard, Performance } from "./dash/Robo";
 import { TradeForm, TradesTable } from "./dash/Trades";
 import { ConfigForm, MemberConfigForm } from "./dash/ConfigForms";
@@ -40,6 +41,7 @@ const FinanceCard = dynamic(() => import("./FinanceCard"), { loading: loadingTab
 const WalletCard = dynamic(() => import("./WalletCard"), { loading: loadingTab });
 const FichasCard = dynamic(() => import("./FichasCard"), { loading: loadingTab });
 const CandidatesCard = dynamic(() => import("./CandidatesCard"), { loading: loadingTab });
+const Plano = dynamic(() => import("./Plano"), { loading: loadingTab });
 const Manual = dynamic(() => import("./Manual"), { loading: loadingTab });
 
 // Dados de exemplo para conferir o visual sem login (so usado em paginas de teste locais)
@@ -331,6 +333,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
   const visibleCrypto = !showCrypto ? [] : cryptoSubs.filter((x) => !member || x.id === "carteira" || (x.id === "sinais" && canRobo));
   const icon = { carteira: <Bitcoin size={18} />, sinais: <Bot size={18} />, operacoes: <ArrowLeftRight size={18} /> } as const;
   const more: MoreItem[] = [
+    { id: "plano", label: "Meu plano", icon: <Compass size={18} />, active: tab === "plano", main: true, onClick: () => setTab("plano") },
     ...visibleCrypto.map((x) => ({ id: x.id, label: x.id === "carteira" ? "Cripto: carteira" : x.label, icon: icon[x.id], active: tab === x.id, onClick: () => setTab(x.id) })),
     { id: "alocacao", label: "Alocação alvo", icon: <Target size={18} />, onClick: () => {
       try { localStorage.setItem("finSub", "invest"); localStorage.setItem("gotoAlloc", "1"); } catch { /* sem armazenamento */ }
@@ -341,6 +344,22 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
     ...(role === "owner" && !demo && !support ? [{ id: "membros", label: "Membros", icon: <Users size={18} />, onClick: () => setShowAdmin(true) }] : []),
     ...(member && !support ? [{ id: "conta", label: "Minha conta", icon: <UserRound size={18} />, onClick: () => setShowAccount(true) }] : []),
   ];
+  const money: Money = { cfg, fin: finance, wallet: walletOk ? wallet : null, spend, debt, months, setup: gSetup, nwHist: nwShown };
+  // abre uma parte das financas; anchor = bloco da tela (abre a secao recolhida e desce ate ela quando carregar)
+  const openFin = (s: FinSub | "loans" | "recv", open?: string, anchor?: string) => {
+    try { localStorage.setItem("finSub", s); if (open) localStorage.setItem("invOpen", open); } catch { /* sem armazenamento */ }
+    goFin(s === "lanc" ? "mes" : s === "compras" ? "compras" : "patrimonio");
+    if (!anchor) return;
+    let n = 0;
+    const go = () => {
+      const el = document.getElementById(anchor);
+      if (!el) { if (n++ < 25) setTimeout(go, 120); return; }
+      const btn = el.querySelector<HTMLButtonElement>(":scope > .ui-fold-head > .ui-fold-btn");
+      if (btn?.getAttribute("aria-expanded") === "false") btn.click();
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80 });
+    };
+    setTimeout(go, 60);
+  };
   const who = (demo ? "Demo" : user.displayName || user.email || "?").trim();
   const setCrypto = async (v: boolean) => {
     if (!v && walletOk && wallet && wallet.total > 0.5
@@ -381,10 +400,11 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
         onSignOut={() => (demo ? undefined : signOut(auth()))}>
         {tab === "geral" && (
           <Overview member={member} askCrypto={member && !support && cfg.crypto === undefined ? setCrypto : undefined} cfg={eff} latest={latest} prices={prices} wallet={wallet} fichas={fichas} sync={cfg.lighter?.enabled ? sync : null} onTab={setTab}
-            money={{ cfg, fin: finance, wallet: walletOk ? wallet : null, spend, debt, months, setup: gSetup, nwHist: nwShown }}
-            onFin={(s: FinSub | "loans" | "recv", open?: string) => { try { localStorage.setItem("finSub", s); if (open) localStorage.setItem("invOpen", open); } catch { /* sem armazenamento */ } goFin(s === "lanc" ? "mes" : s === "compras" ? "compras" : "patrimonio"); }}
+            money={money}
+            onFin={openFin}
             onLaunch={support ? undefined : () => setLaunch(true)} />
         )}
+        {tab === "plano" && <Plano money={money} onGo={(s, o) => openFin(s, o?.open, o?.anchor)} />}
         {inCrypto && <>
           <div className="cr-head">
             <h1 className="help-title">Cripto</h1>

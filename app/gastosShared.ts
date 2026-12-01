@@ -20,9 +20,10 @@ export const saveMonth = async (m: string, items: Gasto[]) => {
   guardWrite();
   return setDoc(doc(db(), P("config"), `gastos-${m}`), { items: clean([...items].sort((a, b) => a.d.localeCompare(b.d))) });
 };
-export const saveSetup = async (s: Partial<GastosSetup>) => {
+// replace: campos trocados por inteiro (no merge comum, uma chave removida de um mapa continuaria gravada)
+export const saveSetup = async (s: Partial<GastosSetup>, replace?: (keyof GastosSetup)[]) => {
   guardWrite();
-  return setDoc(doc(db(), P("config"), "gastos-setup"), clean(s), { merge: true });
+  return setDoc(doc(db(), P("config"), "gastos-setup"), clean(s), replace ? { mergeFields: replace as string[] } : { merge: true });
 };
 
 // Resumo do mes atual (para a pagina Resumo das Financas)

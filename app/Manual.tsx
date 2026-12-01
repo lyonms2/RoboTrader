@@ -187,7 +187,8 @@ const TOPICS: { group: string; items: Topic[] }[] = [
   { group: "Início e avisos", items: [
     { title: "Ler o Início", steps: [
       "Patrimônio líquido: tudo o que você tem, mais o que te devem, menos as dívidas. O \"i\" mostra a conta linha a linha.",
-      "\"Para hoje\": os avisos mais urgentes primeiro (saldo que não cobre o que vence, fatura vencendo, limite do cartão...). Toque para abrir.",
+      "\"Sua situação\": os 5 pilares e o que corrigir primeiro. Toque para abrir Meu plano, com a conta de cada pilar e todos os problemas.",
+      "\"Para hoje\": só o que tem data (o que vence, o que venceu e o que deveria ter caído). Toque para abrir.",
       "O X esconde um aviso até o mês seguinte.",
     ] },
   ] },

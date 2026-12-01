@@ -1,5 +1,5 @@
 import {
-  CARD_PAY_CAT, RECV_OUT_CAT, addMonths, billActive, budgetSpent, cardStatus, catLabel, dayIn, faturaMonth, fixoActive, fixoExpected, fixoValue,
+  CARD_PAY_CAT, RECV_OUT_CAT, TRANSFER_CAT, addMonths, billActive, budgetSpent, cardStatus, catLabel, dayIn, dirOf, faturaMonth, fixoActive, fixoExpected, fixoValue,
   goalStatus, isCardCredit, loanStatus, monthBills, monthDiff, monthIncomes, monthLabel, monthOf, recvStatus, subCharges, summarize, todayBR,
   type Gasto, type GastosSetup, type MonthDoc,
 } from "./gastos";
@@ -84,6 +84,12 @@ export function atrasos(a: Pick<PlanoIn, "months" | "up">) {
   return { certos: late.filter((p) => !doubt(p)), duvida: late.filter(doubt) };
 }
 
+// Lancado na conta com data depois de hoje (ainda nao esta no saldo). Transferencia entre contas suas nao muda o total
+function futuros(months: Record<string, MonthDoc>, ate: string) {
+  const today = todayBR();
+  return Object.values(months).flatMap((md) => md.items).filter((g) => g.d > today && g.d <= ate && !g.card && !g.by && g.cat !== TRANSFER_CAT);
+}
+
 // Saldo dia a dia na janela: contas atrasadas saem hoje; entradas fixas previstas contam no dia em que costumam cair
 export function janela(a: Pick<PlanoIn, "months" | "setup" | "up" | "saldo">) {
   const today = todayBR(), limit = plusDays(today, FAIXAS.dias), m = monthOf(today);
@@ -91,6 +97,7 @@ export function janela(a: Pick<PlanoIn, "months" | "setup" | "up" | "saldo">) {
   const outs = a.up.filter((p) => p.d <= limit && !dv.has(p) && !p.sug).map((p) => ({ d: p.late ? today : p.d, v: -p.v, desc: p.desc }));
   const ins = [m, addMonths(m, 1)].flatMap((mm) => monthIncomes(mm, a.months[mm]?.items ?? [], a.setup, a.months))
     .filter((b) => !b.paid && b.d >= today && b.d <= limit).map((b) => ({ d: b.d, v: b.v, desc: b.desc }));
+  for (const g of futuros(a.months, limit)) (dirOf(g) < 0 ? outs : ins).push({ d: g.d, v: dirOf(g) * g.v, desc: g.desc });
   let bal = a.saldo ?? 0, min = bal, minD = today;
   for (const e of [...outs, ...ins].sort((x, y) => x.d.localeCompare(y.d) || y.v - x.v)) { bal += e.v; if (bal < min - 0.004) { min = bal; minD = e.d; } }
   return { sai: -sum(outs.map((x) => x.v)), entra: sum(ins.map((x) => x.v)), fim: bal, min, minD, n: outs.length };
@@ -244,7 +251,12 @@ export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12,
         : m < open ? 0 : Math.max(rest, media - (f?.paid ?? 0));
       add(`card:${c.id}`, `Fatura ${c.name}`, -(v + prev));
     }
-    add("dia", "Dia a dia (média)", -(k === 0 ? r.sai * resta : r.sai));
+    // no mes atual: o que ja foi lancado para os proximos dias entra pelo valor lancado e sai da media do dia a dia
+    if (k === 0) {
+      const fut = futuros(months, dayIn(m, 31));
+      add("fut", "Já lançado para os próximos dias", sum(fut.map((g) => dirOf(g) * g.v)));
+      add("dia", "Dia a dia (média)", -Math.max(0, r.sai * resta - resto({ [m]: { items: fut } }, setup, [m]).sai));
+    } else add("dia", "Dia a dia (média)", -r.sai);
     if (k > 0) {
       if (ese.entra) add("ese:in", "E se: entrar mais", ese.entra);
       if (ese.menos) add("ese:menos", "E se: gastar menos", ese.menos);
@@ -312,7 +324,7 @@ export function problemas(a: PlanoIn, alerts: SmartAlert[] = [], proj: Projecao 
       out.push({ id: `orc:${c}`, grave: 3, titulo: `${catLabel(c)} acima do seu limite`, valor: spent[c] - lim, go: "lanc", acao: "Ver esses gastos", motivo: `${brl(spent[c])} de ${brl(lim)} neste mês.` });
   // os outros avisos que sao problema (limite do cartao, ritmo do mes, reserva caindo)
   for (const x of alerts)
-    if (x.kind === "problema" && !/^(saldo|orc-over):/.test(x.id)) out.push({ id: x.id, grave: 3, titulo: x.who === "Cartão" ? "Limite do cartão quase no fim" : x.who === "Reserva" ? "A reserva diminuiu" : "Gastos acima do ritmo", valor: null, go: x.fin, acao: "Ver", motivo: `${x.text}.` });
+    if (x.kind === "problema" && !/^(saldo|orc-over):/.test(x.id)) out.push({ id: x.id, grave: 3, titulo: x.who === "Planejado" ? "Fatura acima do planejado" : x.who === "Cartão" ? "Limite do cartão quase no fim" : x.who === "Reserva" ? "A reserva diminuiu" : "Gastos acima do ritmo", valor: x.v ?? null, go: x.fin, acao: "Ver", motivo: `${x.text}.` });
   return out.sort((x, y) => x.grave - y.grave || (y.valor ?? 0) - (x.valor ?? 0));
 }
 

@@ -1,11 +1,11 @@
 "use client";
 // Casca do site: topo enxuto, barra de baixo no celular (Inicio, Mes, +, Patrimonio, Mais) e menu lateral no computador
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, Home, LayoutGrid, LogOut, Plus, Wallet } from "lucide-react";
 import { Button, List, ListRow, Sheet } from "./ui";
 
 export type NavId = "inicio" | "mes" | "patrimonio" | "mais";
-export type MoreItem = { id: string; label: string; sub?: string; icon: ReactNode; active?: boolean; onClick: () => void };
+export type MoreItem = { id: string; label: string; sub?: string; icon: ReactNode; active?: boolean; main?: boolean; onClick: () => void }; // main: no computador fica logo abaixo do Inicio
 
 const MAIN: { id: Exclude<NavId, "mais">; label: string; icon: ReactNode }[] = [
   { id: "inicio", label: "Início", icon: <Home size={22} aria-hidden="true" /> },
@@ -32,6 +32,11 @@ export default function Shell({ active, onNav, onLaunch, more, account, onSignOu
     window.addEventListener("keydown", key);
     return () => { document.removeEventListener("mousedown", down); window.removeEventListener("keydown", key); };
   }, [menu]);
+  const side = (m: MoreItem) => (
+    <button key={m.id} type="button" className={m.active ? "sh-side-item on" : "sh-side-item"} aria-current={m.active ? "page" : undefined} onClick={m.onClick}>
+      {m.icon}{m.label}
+    </button>
+  );
   const pick = (fn: () => void) => () => { setMoreOpen(false); fn(); };
 
   return (
@@ -65,17 +70,16 @@ export default function Shell({ active, onNav, onLaunch, more, account, onSignOu
       <aside className="sh-side" aria-label="Menu">
         {onLaunch && <Button variant="primary" block className="sh-side-launch" icon={<Plus size={18} aria-hidden="true" />} onClick={onLaunch}>Lançar</Button>}
         <nav aria-label="Navegação principal">
-          {MAIN.map((m) => (
-            <button key={m.id} type="button" className={active === m.id ? "sh-side-item on" : "sh-side-item"} aria-current={active === m.id ? "page" : undefined} onClick={() => onNav(m.id)}>
-              {m.icon}{m.label}
-            </button>
+          {MAIN.map((m, i) => (
+            <Fragment key={m.id}>
+              <button type="button" className={active === m.id ? "sh-side-item on" : "sh-side-item"} aria-current={active === m.id ? "page" : undefined} onClick={() => onNav(m.id)}>
+                {m.icon}{m.label}
+              </button>
+              {i === 0 && more.filter((x) => x.main).map(side)}
+            </Fragment>
           ))}
           <div className="sh-side-sep" />
-          {more.map((m) => (
-            <button key={m.id} type="button" className={m.active ? "sh-side-item on" : "sh-side-item"} aria-current={m.active ? "page" : undefined} onClick={m.onClick}>
-              {m.icon}{m.label}
-            </button>
-          ))}
+          {more.filter((x) => !x.main).map(side)}
         </nav>
       </aside>
 

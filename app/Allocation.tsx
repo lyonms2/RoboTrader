@@ -39,8 +39,8 @@ function Donut({ groups, outer, inner, center, sub }: { groups: FinGroup[]; oute
   );
 }
 
-export default function Allocation({ byGroup, reserve, monthlySpend, target: saved, showCrypto, onSave }: {
-  byGroup: Record<string, number>; reserve: number; monthlySpend: number | null; target: TargetCfg | undefined; showCrypto: boolean;
+export default function Allocation({ byGroup, reserve, monthlySpend, target: saved, reservaMeses, showCrypto, onSave }: {
+  byGroup: Record<string, number>; reserve: number; monthlySpend: number | null; target: TargetCfg | undefined; reservaMeses?: number; showCrypto: boolean; // reservaMeses: escolhida em Meu plano
   onSave: (t: TargetCfg) => Promise<void>;
 }) {
   // o alvo salvo aparece na hora (o banco confirma depois; sem internet, o Firebase envia quando voltar)
@@ -53,7 +53,7 @@ export default function Allocation({ byGroup, reserve, monthlySpend, target: sav
   const total = groups.reduce((s, g) => s + cur[g], 0);
   const pct = target?.pct ?? {};
   const has = groups.some((g) => (pct[g] ?? 0) > 0);
-  const months = target?.reserveMonths ?? 6;
+  const months = reservaMeses ?? target?.reserveMonths ?? 6;
   const goal = monthlySpend && monthlySpend > 0 ? months * monthlySpend : null;
   const a = num(aporte);
   const plan = has && a > 0 ? planAporte(cur, pct, { have: reserve, goal }, a, groups) : null;
@@ -127,7 +127,7 @@ export default function Allocation({ byGroup, reserve, monthlySpend, target: sav
         </Card>
       )}
       <Sheet open={editing} onClose={() => setEditing(false)} title="Sua alocação alvo" width={600}>
-        {editing && <TargetForm groups={groups} cur={cur} total={total} target={target} onCancel={() => setEditing(false)}
+        {editing && <TargetForm groups={groups} cur={cur} total={total} target={target} meses={months} onCancel={() => setEditing(false)}
           onSave={async (t) => { setTarget(t); setEditing(false); await onSave(t); }} />}
       </Sheet>
     </Section>
@@ -135,11 +135,11 @@ export default function Allocation({ byGroup, reserve, monthlySpend, target: sav
 }
 
 // Folha "Definir alvo": % de cada classe (deslizante + campo), soma travada em 100, meta da reserva em meses
-function TargetForm({ groups, cur, total, target, onSave, onCancel }: {
-  groups: FinGroup[]; cur: Record<string, number>; total: number; target: TargetCfg | undefined; onSave: (t: TargetCfg) => Promise<void>; onCancel: () => void;
+function TargetForm({ groups, cur, total, target, meses, onSave, onCancel }: {
+  groups: FinGroup[]; cur: Record<string, number>; total: number; target: TargetCfg | undefined; meses: number; onSave: (t: TargetCfg) => Promise<void>; onCancel: () => void;
 }) {
   const [p, setP] = useState<Record<string, number>>(() => Object.fromEntries(groups.map((g) => [g, Math.round((target?.pct[g] ?? 0) * 100)])));
-  const [months, setMonths] = useState(String(target?.reserveMonths ?? 6));
+  const [months, setMonths] = useState(String(meses));
   const [busy, setBusy] = useState(false);
   const sum = groups.reduce((s, g) => s + (p[g] || 0), 0);
   const fromToday = () => {

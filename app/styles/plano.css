@@ -92,6 +92,13 @@
 .pl-skip { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: var(--fs-sm); color: var(--text-3); }
 .pl-skip-i { display: inline-flex; align-items: center; gap: 6px; } .pl-skip .ui-btn { min-height: 44px; }
 
+/* opcoes */
+.pl-ops { display: flex; flex-direction: column; gap: var(--s-5); }
+.pl-op { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .pl-op > b { font-size: var(--fs-md); } .pl-op small { font-size: var(--fs-xs); line-height: 1.45; color: var(--text-3); }
+.pl-op .ui-seg { flex-wrap: wrap; } .pl-op .ui-seg button { height: 44px; }
+.pl-op-f { display: flex; align-items: center; gap: var(--s-2); margin: 0; } .pl-op-f input { width: 120px; max-width: none; height: 44px; box-sizing: border-box; font-size: 16px; border-radius: var(--r-md); border-color: var(--line-strong); } .pl-op-f .ui-btn { height: 44px; }
+.ui-sheet .pl-op { margin-bottom: var(--s-4); }
+
 /* folhas */
 .pl-sh-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); font-size: var(--fs-xl); }
 .pl-sh-f { margin: 4px 0 var(--s-4); font-size: var(--fs-md); color: var(--text-2); }

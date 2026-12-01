@@ -51,7 +51,7 @@ export function buildPlano(money: Money, plan: GastosSetup["plan"] = money.setup
   // saldo de conta restrita (vale) nao paga contas
   const sumRestrito = accountsStatus(months, setup).rows.filter((r) => r.acc.restrita).reduce((t, r) => t + r.now, 0);
   const input: PlanoIn = {
-    months, setup, up, saldo: acct ? acct.value - sumRestrito : null, spend, reserve: s.reserve, reserveMeta: cfg.target?.reserveMonths,
+    months, setup: { ...setup, plan }, up, saldo: acct ? acct.value - sumRestrito : null, spend, reserve: s.reserve, reserveMeta: plan?.reservaMeses ?? cfg.target?.reserveMonths,
     goalValue: (id) => { const g = (setup.goals ?? []).find((x) => x.id === id); return g?.inv ? s.rows.find((r) => r.item.id === g.inv && r.item.kind !== "bem")?.value ?? 0 : g?.saved ?? 0; },
     goalReserva: (id) => { const g = (setup.goals ?? []).find((x) => x.id === id); return !!g?.inv && !!(cfg.finance ?? []).find((x) => x.id === g.inv)?.reserva; },
   };

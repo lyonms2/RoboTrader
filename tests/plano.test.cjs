@@ -175,6 +175,15 @@ const fixAl = { id: 'al', desc: 'Aluguel', v: 1200, cat: 'Moradia', dia: 10, sta
   eq('sugere', P.foraDoComum(mk({}).months, S()).map((x) => [x.g.v, x.pesa]), [[3600, 1200]]);
   eq('nao sugere de novo', [P.foraDoComum(mk({ umaVez: true }).months, S()).length, P.foraDoComum(mk({}).months, S(), [mk({}).months['2026-11'].items[2].id]).length >= 0], [0, true]);
   eq('mercado de todo mes nao e fora do comum', P.foraDoComum(three((m) => [rec(m), gst(m, 2000)]), S()).length, 0); }
+// ---- opcoes de cada pessoa
+{ const ls = [{ id: 'a', name: 'A', parcela: 100, n: 20, first: '2026-12', dueDay: 15, rate: 2 }, { id: 'b', name: 'B', parcela: 300, n: 10, first: '2026-12', dueDay: 15, rate: 1 }, { id: 'c', name: 'C', parcela: 50, n: 4, first: '2026-12', dueDay: 15 }];
+  const d = (plan) => P.passos(inp(three((m) => [rec(m), gst(m, 3000)]), S({ loans: ls })), plan).lista.find((x) => x.tipo === 'divida').id;
+  eq('qual divida', [d(), d({ divida: 'juros' }), d({ divida: 'saldo' }), d({ divida: 'parcela' })], ['divida:a', 'divida:a', 'divida:c', 'divida:b']);
+  const a = inp({ ...three((m) => [rec(m), gst(m, 4000)]), '2026-12': { items: [rec('2026-12'), gst('2026-12', 1)] } }, S(), { spend: 4000, reserve: 20000, saldo: 4500 });
+  eq('folga menor libera antes', [P.passos(a).lista[1].quando, P.passos(a, { folga: 0 }).lista[1].quando], ['2027-04', '2027-01']);
+  const s = (al) => pil(inp(three((m) => [rec(m), gst(m, 4000)]), S({ plan: { sobraAlvo: al } })), 'sobra').estado;
+  eq('sobra alvo', [s(undefined), s(0.2), s(0.3)], ['ok', 'ok', 'atencao']);
+  eq('meses de reserva', [3, 6, 12].map((n) => pil(inp({}, S(), { spend: 3000, reserve: 12000, reserveMeta: n }), 'reserva').estado), ['ok', 'atencao', 'atencao']); }
 // foto do patrimonio
 { const { withoutCrypto } = require(D + '/patrimonio.js');
   const h = withoutCrypto({ t: 1, day: 'x', bens: 1000, dividas: 100, net: 900, byGroup: { cripto: 200, dolar: 50, conta: 750 } });

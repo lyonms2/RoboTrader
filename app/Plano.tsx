@@ -1,13 +1,16 @@
 "use client";
 // Meu plano: como estou (5 pilares), o que corrigir e arrumar os dados. Visual da amostra aprovada em 01/12/2026
+import { doc, setDoc } from "firebase/firestore";
 import { useState, type ReactNode } from "react";
 import { CheckCircle2, FileWarning, Lightbulb } from "lucide-react";
 import { USO_VALE, todayBR, type GastosSetup } from "@/lib/gastos";
 import { FAIXAS, type Destino, type Pilar, type Problema } from "@/lib/plano";
-import { isReadOnly } from "@/lib/paths";
+import { P, isReadOnly } from "@/lib/paths";
+import { db } from "@/lib/firebaseClient";
 import { saveMonth, saveSetup } from "./gastosShared";
 import { tell } from "./Dialog";
 import { ancora, usePlano, type Aviso, type Money } from "./planoData";
+import PlanoOpcoes, { ReservaMeses } from "./PlanoOpcoes";
 import PlanoPassos from "./PlanoPassos";
 import PlanoProj from "./PlanoProj";
 import { EST, valorDe } from "./PlanoCard";
@@ -15,20 +18,21 @@ import { Badge, Button, Card, Fold, List, ListRow, Section, Sheet } from "./ui";
 
 export type Ir = (go: Exclude<Destino, "plano">, opt?: { open?: string; anchor?: string }) => void;
 const p100 = (v: number) => `${Math.round(v * 100)}%`;
-const REGRA: Record<Pilar["id"], string> = {
-  sobra: `Em dia: sobra ${p100(FAIXAS.sobraOk)} ou mais do que entra. Atenção: menos que isso. Problema: sai mais do que entra.`,
+const REGRA: Record<Exclude<Pilar["id"], "sobra">, string> = {
   contas: `Em dia: nada atrasado e o saldo cobre os próximos ${FAIXAS.dias} dias. Atenção: vence algo em ${FAIXAS.perto} dias com o saldo apertado, ou falta conferir um pagamento. Problema: conta atrasada ou saldo que não cobre.`,
   dividas: `Em dia: as parcelas do mês que vem somam até ${p100(FAIXAS.dividaOk)} da renda média. Atenção: até ${p100(FAIXAS.dividaMax)}. Problema: acima disso, ou fatura vencida.`,
   reserva: `Em dia: a meta de meses está completa. Atenção: já cobre ${FAIXAS.reservaMin} mês. Problema: não cobre 1 mês de gasto.`,
   metas: "Em dia: as metas com prazo cabem na sobra média. Atenção: pedem mais do que sobra. Problema: o prazo de alguma passou.",
 };
+const regra = (id: Pilar["id"], alvo: number = FAIXAS.sobraOk) => (id === "sobra" ? `Em dia: sobra ${p100(alvo)} ou mais do que entra (você escolhe em Do meu jeito). Atenção: menos que isso. Problema: sai mais do que entra.` : REGRA[id]);
 // ---------- tela ----------
 export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
   // adiar e mudar a ordem aparecem na hora; a gravacao vem depois (o banco pode estar sem rede)
   const [local, setLocal] = useState<GastosSetup["plan"] | null>(null);
   const plan = local ?? money.setup.plan;
   const data = usePlano(money, plan);
-  const [pil, setPil] = useState<Pilar | null>(null);
+  const [pilId, setPil] = useState<Pilar["id"] | null>(null);
+  const pil = data.pilares.find((p) => p.id === pilId) ?? null;
   const [adiar, setAdiar] = useState<Problema | null>(null);
   const [mes, setMes] = useState<string | null>(null);
   const ro = isReadOnly();
@@ -38,6 +42,11 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
     setLocal(next);
     // troca o mapa inteiro: com merge, uma chave removida continuaria gravada
     void (async () => saveSetup({ plan: next }, ["plan"]))().catch((e) => { setLocal(antes); void tell(`Não salvou: ${String(e)}`); });
+  };
+  // a meta da reserva tambem mora no alvo da alocacao: as duas telas mostram o mesmo numero
+  const gravaReserva = (v: number) => {
+    grava({ ...plan, reservaMeses: v });
+    if (money.cfg.target && !ro) void setDoc(doc(db(), P("config/main")), { target: { reserveMonths: v } }, { merge: true }).catch(() => undefined);
   };
   const gravaSnooze = (next: Record<string, string>) => {
     // so os que ainda valem (nao deixa lixo no banco)
@@ -73,7 +82,7 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
         action="toque para ver a conta">
         <div className="pl-pils">
           {data.pilares.map((p) => (
-            <button key={p.id} type="button" className="pl-pil" onClick={() => setPil(p)}>
+            <button key={p.id} type="button" className="pl-pil" onClick={() => setPil(p.id)}>
               <span className="pl-pil-t"><b>{p.nome}</b><small>{p.frase}</small></span>
               <span className="pl-pil-v"><b>{p.num}</b><Badge tone={EST[p.estado].tone}>{EST[p.estado].t}</Badge></span>
             </button>
@@ -113,6 +122,7 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
         <div className="pl-col b">
           <PlanoProj data={data} sel={mes} onSel={setMes} onDados={() => rola("pl-dados")} />
           <PlanoPassos data={data} plan={plan} onPlan={ro ? undefined : grava} />
+          {!ro && <PlanoOpcoes plan={plan} reservaMeses={data.input.reserveMeta ?? FAIXAS.reservaMeta} gasto={data.input.spend} onPlan={grava} onReserva={gravaReserva} />}
         </div>
         <div className="pl-col c">
           <Section id="pl-dados" title="Arrumar os dados" count={dados.length}>
@@ -132,7 +142,8 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
           <div className="pl-sh-top"><b>{pil.num === "-" ? "Sem número ainda" : pil.num}</b><Badge tone={EST[pil.estado].tone}>{EST[pil.estado].t}</Badge></div>
           <p className="pl-sh-f">{pil.frase}</p>
           {pil.conta.length > 0 && <dl className="pl-conta">{pil.conta.map(([a, b], i) => <div key={i}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>}
-          <p className="pl-note">{REGRA[pil.id]} Faixas do site, não são norma oficial.</p>
+          {pil.id === "reserva" && !ro && <ReservaMeses meses={data.input.reserveMeta ?? FAIXAS.reservaMeta} gasto={data.input.spend} onSave={gravaReserva} />}
+          <p className="pl-note">{regra(pil.id, plan?.sobraAlvo)} Faixas do site, não são norma oficial.</p>
         </>}
       </Sheet>
       <Sheet open={!!adiar} onClose={() => setAdiar(null)} title="Adiar até quando?">

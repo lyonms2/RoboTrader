@@ -133,6 +133,7 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
   // alocacao alvo: grava sem esperar o banco (a tela muda na hora)
   const saveTarget = async (t: NonNullable<AppConfig["target"]>) => {
     guardWrite();
+    if (t.reserveMonths && setup.plan?.reservaMeses !== t.reserveMonths) void saveSetup({ plan: { ...setup.plan, reservaMeses: t.reserveMonths } }, ["plan"]).catch(() => undefined); // mesmo numero em Meu plano
     void setDoc(doc(db(), P("config/main")), { target: JSON.parse(JSON.stringify(t)) }, { merge: true }).catch((e) => tell(`Não salvou o alvo: ${String(e)}`));
   };
   // conferir cofrinho: grava sem fechar a folha
@@ -182,7 +183,7 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
   if (sub === "invest") return (
     <>{nav}<InvestPart items={items} rows={rows} fin={fin} months={months} reserve={s.reserve} reserveMonths={s.reserveMonths}
       setup={setup} onQuotes={onQuotes} onCheck={saveItem}
-      alloc={<Allocation byGroup={s.byGroup} reserve={s.reserve} monthlySpend={spend?.value ?? cfg.monthlyCost ?? null} target={cfg.target} showCrypto={showCrypto} onSave={saveTarget} />} edit={invEdit} setEdit={setInvEdit} bemEdit={bemEdit} setBemEdit={setBemEdit} bensTotal={s.bens} onSave={upsert} onRemove={remove} onLanc={() => setSub("lanc")} />{entrySheet}</>
+      alloc={<Allocation byGroup={s.byGroup} reserve={s.reserve} monthlySpend={spend?.value ?? cfg.monthlyCost ?? null} target={cfg.target} reservaMeses={setup.plan?.reservaMeses} showCrypto={showCrypto} onSave={saveTarget} />} edit={invEdit} setEdit={setInvEdit} bemEdit={bemEdit} setBemEdit={setBemEdit} bensTotal={s.bens} onSave={upsert} onRemove={remove} onLanc={() => setSub("lanc")} />{entrySheet}</>
   );
   if (sub === "lanc") return <>{nav}<GastosCard months={months} setup={setup} invest={items} onBens={() => setSub("bens")} onCard={(id) => goEdit("card", id)} onFixo={(id, kind) => setEntry({ type: kind, id })}
     onCardBuy={(id, d) => { setCardsEntry({ type: "compra", id, d }); setSub("cards"); }} />{entrySheet}</>;

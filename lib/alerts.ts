@@ -64,7 +64,7 @@ export function buildAlerts(a: {
   for (const c of setup.cards) {
     const st = cardStatus(c, months, today);
     if (c.limit && st.open / c.limit >= 0.8)
-      out.push({ id: `limit:${c.id}`, kind: "problema", prio: 2, tone: "warn", who: "Cartão", text: `${c.name} com ${num((st.open / c.limit) * 100, 0)}% do limite usado (${brl(st.open, 0)} de ${brl(c.limit, 0)})`, fin: "cards" });
+      out.push({ id: `limit:${c.id}`, kind: "problema", prio: 2, tone: "warn", who: "Cartão", text: `${c.name} com ${num((st.open / c.limit) * 100, 0)}% do limite usado (${brl(st.open)} de ${brl(c.limit)})`, fin: "cards" });
     const f = st.next;
     const prev = f ? st.all.find((x) => x.m === addMonths(f.m, -1)) : null;
     if (f && prev && prev.v >= 100 && f.v >= prev.v * 1.3 && f.v - prev.v >= 50)
@@ -79,7 +79,7 @@ export function buildAlerts(a: {
   if (avg && avg.value > 0 && day >= 3) {
     const pct = s.gastos / avg.value, elapsed = day / lastDay;
     if (pct >= elapsed + 0.3 && pct < 3)
-      out.push({ id: `ritmo:${m}`, kind: "problema", prio: 2, tone: "warn", who: "Gastos", text: `Dia ${day} e você já gastou ${num(pct * 100, 0)}% da sua média mensal (${brl(s.gastos, 0)} de ${brl(avg.value, 0)})`, fin: "lanc" });
+      out.push({ id: `ritmo:${m}`, kind: "problema", prio: 2, tone: "warn", who: "Gastos", text: `Dia ${day} e você já gastou ${num(pct * 100, 0)}% da sua média mensal (${brl(s.gastos)} de ${brl(avg.value)})`, fin: "lanc" });
   }
 
   // 5) dados desatualizados
@@ -115,7 +115,7 @@ export function buildAlerts(a: {
     for (const [c, l] of Object.entries(seen)) if (l.length >= 2) mean[c] = l.reduce((t, v) => t + v, 0) / l.length;
     const over = Object.entries(s.byCat).filter(([c, v]) => c !== CARD_PAY_CAT && c !== "Emprestimos" && !GENERIC_CATS.includes(c) && (mean[c] ?? 0) >= 100 && v >= mean[c] * 1.6 && v - mean[c] >= 50)
       .sort((x, y) => (y[1] - mean[y[0]]) - (x[1] - mean[x[0]]))[0];
-    if (over) out.push({ id: `cat:${over[0]}:${m}`, kind: "dica", prio: 2, tone: "info", who: "Gastos", text: `${catLabel(over[0])} está ${num((over[1] / mean[over[0]] - 1) * 100, 0)}% acima da média dos meses anteriores (${brl(over[1], 0)} contra ${brl(mean[over[0]], 0)})`, fin: "lanc" });
+    if (over) out.push({ id: `cat:${over[0]}:${m}`, kind: "dica", prio: 2, tone: "info", who: "Gastos", text: `${catLabel(over[0])} está ${num((over[1] / mean[over[0]] - 1) * 100, 0)}% acima da média dos meses anteriores (${brl(over[1])} contra ${brl(mean[over[0]])})`, fin: "lanc" });
   }
 
   // 7) conta fixa mais cara que o normal
@@ -153,7 +153,7 @@ export function buildAlerts(a: {
   const past = [...hist].filter((x) => x.t <= cut).sort((x, y) => y.t - x.t)[0];
   const antes = past?.byGroup.reserva ?? 0;
   if (antes > 0 && reserve < antes * 0.9)
-    out.push({ id: `reserva:${m}`, kind: "problema", prio: 2, tone: "warn", who: "Reserva", text: `Sua reserva caiu de ${brl(antes, 0)} para ${brl(reserve, 0)} em 30 dias${reserveMonths !== null ? `; cobre ${num(reserveMonths, 1)} meses de gastos` : ""}`, fin: "invest" });
+    out.push({ id: `reserva:${m}`, kind: "problema", prio: 2, tone: "warn", who: "Reserva", text: `Sua reserva caiu de ${brl(antes)} para ${brl(reserve)} em 30 dias${reserveMonths !== null ? `; cobre ${num(reserveMonths, 1)} meses de gastos` : ""}`, fin: "invest" });
 
   return out;
 }

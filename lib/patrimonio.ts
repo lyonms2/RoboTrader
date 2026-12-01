@@ -14,6 +14,12 @@ export type NetWorthDoc = {
   partial?: string[]; // o que ficou de fora (ex.: cripto sem dolar)
 };
 
+// Foto do dia sem a carteira de cripto (membro que escolheu esconder cripto): o grafico bate com o liquido da tela
+export function withoutCrypto(h: NetWorthDoc): NetWorthDoc {
+  const c = (h.byGroup?.cripto ?? 0) + (h.byGroup?.dolar ?? 0);
+  return c ? { ...h, bens: h.bens - c, net: h.net - c, byGroup: { ...h.byGroup, cripto: 0, dolar: 0 } } : h;
+}
+
 export function netWorth(cfg: AppConfig, fin: FinanceDoc | null, wallet: WalletDoc | null, months: Record<string, MonthDoc>, setup: GastosSetup): NetWorthDoc {
   const okWallet = wallet && wallet.address === walletKey(walletAddresses(cfg)) ? wallet : null;
   const s = financeSummary(cfg.finance ?? [], fin, okWallet, cfg.monthlyCost, accountBalance(months, setup)?.value, investFlows(months));

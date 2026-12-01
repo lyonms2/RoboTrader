@@ -347,7 +347,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
   const money: Money = { cfg, fin: finance, wallet: walletOk ? wallet : null, spend, debt, months, setup: gSetup, nwHist: nwShown };
   // abre uma parte das financas; anchor = bloco da tela (abre a secao recolhida e desce ate ela quando carregar)
   const openFin = (s: FinSub | "loans" | "recv", open?: string, anchor?: string) => {
-    try { localStorage.setItem("finSub", s); if (open) localStorage.setItem("invOpen", open); } catch { /* sem armazenamento */ }
+    try { localStorage.setItem("finSub", s); if (open) localStorage.setItem(s === "cards" ? "cardImport" : "invOpen", open); } catch { /* sem armazenamento */ }
     goFin(s === "lanc" ? "mes" : s === "compras" ? "compras" : "patrimonio");
     if (!anchor) return;
     let n = 0;

@@ -22,7 +22,7 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     [addMonths(m, -2)]: old(addMonths(m, -2), "y"),
     [prev]: { items: [
       { id: "p1", d: d(prev, 5), desc: "Salario", v: 5200, tipo: "receita", cat: "Salario", io: "in" },
-      ...(kind === "apertado" ? [{ id: "p9", d: d(prev, 22), desc: "Conserto", v: 3600, tipo: "gasto" as const, cat: "Transporte" }] : []),
+      ...(kind === "apertado" ? [{ id: "p9", d: d(prev, 22), desc: "Conserto", v: 3600, tipo: "gasto" as const, cat: "Transporte" }, { id: "p10", d: d(prev, 20), desc: "Presente", v: 60, tipo: "gasto" as const, cat: "Compras", card: "c1" }] : []),
       { id: "p2", d: d(prev, 10), desc: "Aluguel", v: 1200, tipo: "gasto", cat: "Moradia" },
       { id: "p3", d: d(prev, 12), desc: "Supermercado", v: 640, tipo: "gasto", cat: "Mercado" },
       { id: "p4", d: d(prev, 15), desc: "Conta de luz", v: 132.4, tipo: "gasto", cat: "Contas (luz, agua, internet)" },

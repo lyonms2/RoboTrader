@@ -132,6 +132,26 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Preencha data, descrição, valor total e o número de parcelas.",
       "Para assinatura (cobra todo mês até cancelar), marque \"Assinatura\" em vez de parcelas.",
     ], tips: ["Embaixo da fatura aparece o melhor dia para comprar: a compra já cai na fatura seguinte."] },
+    { title: "Importar a fatura do cartão (PDF, OFX ou CSV)", intro: "O arquivo é lido no seu aparelho: nada é enviado.", steps: [
+      "Em Patrimônio → Cartões, toque em \"Importar fatura\" (ou botão ＋ → Importar fatura do cartão) e escolha o arquivo do banco. PDF com senha: digite a senha, que não fica guardada.",
+      "Confira o cartão, o mês e o total que o banco cobra. O selo verde diz que a soma das linhas é igual ao total.",
+      "Responda o que coincide com o que você já tinha: compra lançada, parcela, assinatura ou algo que não veio. A resposta provável já vem marcada.",
+      "Confira as categorias das novas e toque em \"Importar fatura\".",
+    ], tips: [
+      "Sem arquivo? \"Colar o texto da fatura\" também funciona.",
+      "A leitura de PDF está em teste: cada banco desenha de um jeito. Se a soma não bater, corrija a linha em dúvida, digite a que faltou ou lance um ajuste.",
+      "O pagamento da fatura anterior vem desmarcado: ele já conta pela sua conta do banco.",
+    ] },
+    { title: "A soma da fatura não bateu", steps: [
+      "Veja se aparece \"Uma linha ficou em dúvida\": corrija o valor e toque em \"Usar esta linha\".",
+      "Sem dúvida na tela, compare com a fatura e use \"Faltou alguma linha?\" para digitar a que falta.",
+      "Se compras e estornos vieram trocados (OFX ou CSV), toque em \"inverter sinais\".",
+      "\"Copiar relato do erro\" gera um texto só com a forma das linhas, sem valores, nomes nem datas, para você enviar ao suporte.",
+    ] },
+    { title: "Desfazer uma importação de fatura", steps: [
+      "Em Patrimônio → Cartões, abra a fatura importada e toque em \"desfazer a importação\".",
+      "Saem os lançamentos que entraram, e o que foi ligado, mudado ou apagado volta a ser como era.",
+    ], tips: ["Vale para a última importação de cada cartão."] },
     { title: "Pagar a fatura", steps: [
       "Em Patrimônio → Cartões, escolha o cartão e toque em \"Pagar fatura\".",
       "Informe o valor, a data e a conta. Se o pagamento já está no extrato importado, escolha \"não lançar saída\".",

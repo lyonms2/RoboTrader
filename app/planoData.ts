@@ -2,9 +2,10 @@
 // Junta os numeros das financas e separa por pergunta: agenda (Inicio), problemas, dados a arrumar e dicas (Meu plano)
 import { useMemo } from "react";
 import { buildAlerts, type SmartAlert } from "@/lib/alerts";
-import { accountBalance, accountsStatus, fixoActive, fixoReajPending, investFlows, monthIncomes, monthOf, recvStatus, todayBR, type GastosSetup } from "@/lib/gastos";
+import { accountBalance, accountsStatus, fixoActive, fixoReajPending, investFlows, monthIncomes, monthLabel, monthOf, recvStatus, todayBR, type GastosSetup } from "@/lib/gastos";
 import { financeSummary } from "@/lib/financeMath";
 import { atrasos, base, foraDoComum, pareceVale, pilares, problemas, projecao, type Destino, type Pilar, type PlanoIn, type Problema, type Projecao } from "@/lib/plano";
+import { fechadasSemImportar } from "@/lib/fatura";
 import { budgetAlerts, reviewCount, upcoming } from "./gastosShared";
 import type { NetWorthDoc } from "@/lib/patrimonio";
 import type { Ctx } from "./OverviewBlocks";
@@ -13,7 +14,7 @@ export type Money = Ctx & { nwHist: NetWorthDoc[] };
 // go/anchor: tela e bloco; open: ficha de investimento. d: data (ordena a agenda)
 export type Aviso = { id: string; who: string; tone: "warn" | "info"; text: string; go: Destino; anchor?: string; open?: string; d?: string; problema?: string;
   // resposta de um toque: vale = entrada de uso restrito; umavez = fora das medias; comum = fica como esta
-  acoes?: { label: string; kind: "vale" | "umavez" | "comum"; ref: string; m?: string }[];
+  acoes?: { label: string; kind: "vale" | "umavez" | "comum" | "ir"; ref: string; m?: string }[];
 };
 export type PlanoData = {
   input: PlanoIn; pilares: Pilar[]; problemas: Problema[]; adiados: Problema[]; proj: Projecao; resumo: string;
@@ -102,6 +103,9 @@ export function buildPlano(money: Money, plan: GastosSetup["plan"] = money.setup
     const dd = last ? Math.floor((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${last}T12:00:00Z`)) / 86_400_000) : 0;
     if (dd > 30) dados.push({ id: `chk:${it.id}:${m}`, who: "Cofrinho", tone: "info", text: `Confira o saldo de ${it.name} no app do banco (última conferência há ${dd} dias)`, go: "invest", open: it.id });
   }
+  for (const f of fechadasSemImportar(setup, months, today, plan?.comum))
+    dados.push({ id: `fat:${f.card.id}:${f.fm}`, who: "Cartão", tone: "info", text: `A fatura de ${monthLabel(f.fm, true).split(" de ")[0].toLowerCase()} do ${f.card.name} fechou (${brl(f.v)} no site, vence ${dm(f.due)}): importe para conferir com o banco`, go: "cards", open: f.card.id,
+      acoes: [{ label: "Importar", kind: "ir", ref: f.card.id }, { label: "Já conferi", kind: "comum", ref: `fat:${f.card.id}:${f.fm}` }] });
   for (const f of pareceVale(setup, plan?.comum))
     dados.push({ id: `vale:${f.id}`, who: "Entrada", tone: "info", text: `${f.desc} só compra comida? Se sim, ela não deve contar para pagar contas`, go: "lanc", anchor: "mes-contas",
       acoes: [{ label: "Só comida", kind: "vale", ref: f.id }, { label: "É dinheiro livre", kind: "comum", ref: `vale:${f.id}` }] });

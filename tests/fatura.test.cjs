@@ -98,6 +98,14 @@ const comSub = { ...card, subs: [{ id: 's', desc: 'Streaming', v: 29.9, cat: 'As
   const y = roda(arq([...its.slice(0, 3).map((i) => L(i.d, i.desc, -i.v)), L('2026-11-05', 'STREAMING', -5)]), m, st, {}, { card: c });
   eq('so uma ausente: continua proxima', [y.a.parcial, y.tot, y.tot2('2027-01')], [false, 65, 40]); }
 
+// ---- lembrete de fatura fechada (hoje 01/12; fecha dia 28, vence 10)
+{ const c = { ...card, closeDay: 28 }; const m = M([g('2026-11-20', 'x', 50)]); const q = (st, hoje = '2026-12-01', v) => F.fechadasSemImportar(st, m, hoje, v).map((x) => [x.fm, x.v, x.due]);
+  eq('lembra', q(S({ cards: [c] })), [['2026-12', 50, '2026-12-10']]);
+  eq('ja importada', q(S({ cards: [c], fatImports: { c: { at: 1, fm: '2026-12', add: [], prev: [] } } })), []);
+  eq('ja conferi', q(S({ cards: [c] }), '2026-12-01', ['fat:c:2026-12']), []);
+  eq('passou muito', [q(S({ cards: [c] }), '2026-12-15').length, q(S({ cards: [c] }), '2026-12-16').length], [1, 0]);
+  eq('ainda aberta', q(S()), []); eq('cartao parado', F.fechadasSemImportar(S({ cards: [c] }), {}, '2026-12-01'), []); }
+
 // ---- parcial e depois fechada
 { const p1 = arq([L('2026-11-10', 'A LOJA', -10), L('2026-11-12', 'B LOJA', -20)]); const x = roda(p1, {});
   const p2 = arq([L('2026-11-10', 'A LOJA', -10), L('2026-11-12', 'B LOJA', -20), L('2026-11-30', 'C LOJA', -30)]); const y = roda(p2, x.r.months);

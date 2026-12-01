@@ -199,6 +199,11 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Informe o preço médio e a data da compra e salve.",
       "O bloco \"Comparação com o CDI\" mostra quanto rendeu (com proventos) e quanto o mesmo dinheiro teria rendido a 100% do CDI.",
     ], tips: ["Comprou em várias datas? Use a data da primeira compra: a comparação fica aproximada. Menos de 3 meses diz pouco."] },
+    { title: "Proventos: o que você recebeu e o ritmo normal", steps: [
+      "Em Patrimônio → Investimentos, toque na ação ou no FII e informe a data da compra: o bloco \"Proventos\" só conta o que veio depois dela.",
+      "\"Recebido (estimado)\" usa a quantidade de hoje e a data ex, o primeiro dia em que quem compra já não recebe. O dinheiro cai depois dessa data.",
+      "Se os 12 meses passam de 1,5 vez a mediana dos 3 anos anteriores, o site avisa \"fora do padrão\" e a renda esperada usa a mediana.",
+    ], tips: ["É estimativa antes de imposto, com fonte e data na tela. Não é recomendação de investimento."] },
     { title: "Cadastrar bens (imóvel, veículo)", steps: [
       "Em Patrimônio → Investimentos, abra \"Imóveis e veículos\" e toque em \"+ novo bem\".",
       "Informe o valor estimado e, se quiser, quanto valoriza ou deprecia por ano.",

@@ -157,3 +157,4 @@ label.acc-switch { flex-direction: row; align-items: center; gap: var(--s-3); cu
 .acc-switch span { display: flex; flex-direction: column; gap: 2px; }
 .acc-switch small { font-size: var(--fs-xs); color: var(--text-3); }
 #alocacao { scroll-margin-top: calc(var(--topbar-h, 61px) + 64px); }
+.prov-odd { margin: 10px 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--text); line-height: 1.45; } .prov-odd b { color: var(--warn); }

@@ -1,12 +1,12 @@
+import { quote } from "./cotacoes";
 import { adminDb } from "./firebaseAdmin";
 import type { AppConfig, FinanceDoc, FinQuote, TesouroTitle } from "./types";
 
 // Dados publicos e gratuitos para as financas fora da cripto (so leitura, nada de login em banco ou corretora):
-// - Acoes, FIIs e ETFs da B3: cotacao e proventos pelo Yahoo Finance
+// - Acoes, FIIs e ETFs da B3: cotacao e proventos por lib/cotacoes.ts
 // - CDI, dolar (PTAX) e IPCA: API de series do Banco Central (SGS)
 // - Tesouro Direto: precos e taxas do dia pelo Tesouro Transparente (CSV de ~15 MB, baixado no maximo a cada 6 h)
 const UA = { "User-Agent": "Mozilla/5.0 (compatible; RoboTrader/1.0)" };
-const YAHOO = ["https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com"];
 const BCB = "https://api.bcb.gov.br/dados/serie/bcdata.sgs";
 const TESOURO_CSV =
   "https://www.tesourotransparente.gov.br/ckan/dataset/df56aa42-484a-4a59-8184-7676580c81e3/resource/796d2059-14e9-44e3-80c9-2d9e30b405c1/download/PrecoTaxaTesouroDireto.csv";
@@ -21,40 +21,6 @@ async function getJson(url: string) {
   const r = await fetch(url, { headers: UA, cache: "no-store", signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
-}
-
-// Cotacao + proventos (5 anos) de um papel da B3
-export async function quote(ticker: string): Promise<FinQuote> {
-  let last = "";
-  for (const base of YAHOO) {
-    let r: Response;
-    try {
-      r = await fetch(`${base}/v8/finance/chart/${encodeURIComponent(ticker)}.SA?range=5y&interval=1mo&events=div`,
-        { headers: UA, cache: "no-store", signal: AbortSignal.timeout(15_000) });
-    } catch (e) {
-      last = String(e);
-      continue;
-    }
-    if (r.status === 404) throw new Error(`${ticker}: codigo nao encontrado na B3`);
-    if (!r.ok) {
-      last = `HTTP ${r.status}`;
-      continue;
-    }
-    const j = await r.json();
-    const res = j?.chart?.result?.[0];
-    const m = res?.meta;
-    if (!m?.regularMarketPrice) throw new Error(`${ticker}: sem cotacao`);
-    const name: string = m.longName ?? m.shortName ?? ticker;
-    const type: FinQuote["type"] = m.instrumentType === "ETF" || /indice|índice|ishares|\betf\b/i.test(name) ? "etf"
-      : /imobili|\bfii\b/i.test(name) ? "fii" : "acao";
-    const prev = m.chartPreviousClose ?? m.previousClose;
-    const change = typeof m.regularMarketChangePercent === "number" ? m.regularMarketChangePercent / 100
-      : prev ? m.regularMarketPrice / prev - 1 : 0;
-    const divs = Object.values((res?.events?.dividends ?? {}) as Record<string, { amount: number; date: number }>)
-      .map((d) => ({ t: d.date * 1000, v: d.amount })).sort((a, b) => a.t - b.t);
-    return { name, price: m.regularMarketPrice, change, type, at: (m.regularMarketTime ?? Date.now() / 1000) * 1000, divs };
-  }
-  throw new Error(`${ticker}: Yahoo indisponivel (${last})`);
 }
 
 async function bcb(code: number, query: string) {

@@ -1,5 +1,5 @@
 // Dados ficticios para a pagina de demonstracao (so em desenvolvimento). Nada aqui e de ninguem
-import { DEFAULT_CONFIG } from "@/lib/types";
+import { DEFAULT_CONFIG, type FinanceDoc } from "@/lib/types";
 import { EMPTY_SETUP, addMonths, monthOf, todayBR, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import type { Demo } from "../Dashboard";
 
@@ -57,13 +57,29 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     setup.fixos.push({ id: "f5", desc: "IPVA", v: 2900, cat: "Impostos e tarifas", dia: 10, once: true, start: nxt, end: nxt, due: d(nxt, 10) });
     if (kind === "apertado") setup.fixos.push({ id: "f7", desc: "Vale Alimentação", v: 800, cat: "Outras entradas", dia: 5, entrada: true }, { id: "f6", desc: "Boleto do curso", v: 340, cat: "Educacao", dia: 12, once: true, start: prev, end: prev, due: d(prev, 12) });
   } else Object.assign(setup, { fixos: [], loans: [], recvs: [], budgets: {}, cards: [] });
+  // papeis ficticios (so na demo do dono): um com ano fora do padrao, um comum e um sem data da compra
+  const ha = (dias: number) => Date.now() - dias * 86_400_000;
+  const papelDemo = !member && kind === "normal";
+  const papeis = [
+    { id: "a1", kind: "acao" as const, name: "ENMO3", ticker: "ENMO3", qty: 240, avg: 20.9, since: ha(200) },
+    { id: "a2", kind: "acao" as const, name: "BAMO4", ticker: "BAMO4", qty: 300, avg: 11.2, since: ha(900) },
+    { id: "a3", kind: "acao" as const, name: "FIMO11", ticker: "FIMO11", qty: 30, avg: 95.5 },
+  ];
+  const serie = (cada: number, n: number, v: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ t: ha(20 + i * cada), v: v(i) })).reverse();
+  const cot = (name: string, price: number, type: "acao" | "fii", divs: { t: number; v: number }[]) => ({ name, price, change: null, type, at: Date.now(), divs, src: "dados fictícios" });
+  const finance: FinanceDoc | null = !papelDemo ? null : { at: Date.now(), usdbrl: null, cdi: { d: [], v: [] }, ipca12m: null, ipcaRef: null, tesouro: null, errors: [], quotes: {
+    ENMO3: cot("Energia Modelo", 27.1, "acao", serie(91, 16, (i) => (i === 1 ? 2.1 : 0.45))),
+    BAMO4: cot("Banco Modelo", 12.4, "acao", serie(30, 50, () => 0.088)),
+    FIMO11: cot("Fundo Modelo", 95.9, "fii", serie(30, 50, () => 0.77)),
+  } };
   const cfg = { ...DEFAULT_CONFIG, finance: kind === "novo" ? [] : [
     { id: "i1", kind: "caixa" as const, name: "Cofrinho", balance: kind === "apertado" ? 1800 : 6100, balanceAt: Date.now() - 40 * 86_400_000, cdiPct: 100, reserva: true },
     { id: "i2", kind: "outro" as const, name: "Previdência", value: 3200 },
+    ...(papelDemo ? papeis : []),
     { id: "b1", kind: "bem" as const, name: "Carro", value: 38000, bemType: "veiculo" as const },
   ] };
   return {
-    cfg, latest: [], trades: [], wallet: null, walletHistory: [], fichas: null, months, setup,
+    cfg, latest: [], trades: [], wallet: null, walletHistory: [], fichas: null, months, setup, finance,
     ...(member ? { member: true, until: Date.now() + 4 * 86_400_000 } : {}),
   };
 }

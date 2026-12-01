@@ -1,3 +1,4 @@
+import { ritmo, teveDireito } from "./proventos";
 import { walletTotals } from "./walletMath";
 import type { FinanceDoc, FinItem, WalletDoc } from "./types";
 
@@ -65,10 +66,6 @@ export function impliedCdiPct(f: FinanceDoc, a: { d: string; v: number }, b: { d
   for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (at(m) < b.v) lo = m; else hi = m; }
   return (lo + hi) / 2;
 }
-
-// Proventos por cota nos ultimos 12 meses
-export const divs12m = (divs: { t: number; v: number }[], now = Date.now()) =>
-  divs.filter((d) => d.t > now - 365 * DAY && d.t <= now).reduce((s, d) => s + d.v, 0);
 
 // flows = depositos (+) e resgates (-) lancados em Entradas e saidas e ligados a este investimento
 export type Flow = { d: string; v: number };
@@ -141,14 +138,15 @@ export function financeRow(item: FinItem, f: FinanceDoc | null, flows: Flow[] = 
     const qty = item.qty ?? 0;
     const cost = item.avg ? item.avg * qty : null;
     if (!q) return { ...base, kindLabel: "Ação / FII", group: "acoes", cost, problem: "cotação ainda não carregada (clique em Atualizar cotações)" };
-    const d12 = divs12m(q.divs);
+    const rt = ritmo(q.divs); // renda esperada = ritmo normal (pagamento extraordinario nao vira renda de todo mes)
     const value = q.price * qty;
-    const lastDiv = q.divs[q.divs.length - 1];
+    const past = q.divs.filter((d) => d.t <= Date.now());
+    const lastDiv = past[past.length - 1];
     return {
       ...base, kindLabel: q.type === "fii" ? "FII" : q.type === "etf" ? "ETF" : "Ação", group: q.type === "fii" ? "fiis" : "acoes",
-      value, cost, price: q.price, change: q.change, yieldYear: d12 > 0 ? d12 / q.price : null, monthly: d12 > 0 ? (d12 * qty) / 12 : null,
-      note: d12 > 0
-        ? `proventos 12 m: R$\u00a0${d12.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} por cota - último ${fmtD(lastDiv.t)}`
+      value, cost, price: q.price, change: q.change, yieldYear: rt.normal > 0 ? rt.normal / q.price : null, monthly: rt.normal > 0 ? (rt.normal * qty) / 12 : null,
+      note: rt.ano > 0
+        ? `proventos 12 m: R$\u00a0${rt.ano.toLocaleString("pt-BR", { maximumFractionDigits: 4 })} por cota - última data ex ${fmtD(lastDiv.t)}${rt.fora ? " - ano fora do padrão: a renda usa o ritmo normal" : ""}`
         : "sem proventos nos últimos 12 meses",
     };
   }
@@ -195,8 +193,8 @@ export function compareCdi(rows: FinRow[], f: FinanceDoc | null, today = Date.no
     if (since < first) { old.push(r); continue; }
     const fac = cdiFactor(f, since, 1);
     const q = it.kind === "acao" ? f.quotes?.[(it.ticker ?? "").toUpperCase()] : undefined;
-    // proventos com data com depois da compra, com a quantidade de hoje
-    const divs = (q?.divs ?? []).filter((d) => dayBR(d.t) > since && d.t <= today).reduce((s, d) => s + d.v, 0) * (it.qty ?? 0);
+    // proventos com data ex depois da compra, com a quantidade de hoje
+    const divs = (q?.divs ?? []).filter((d) => teveDireito(it.since!, d.t) && d.t <= today).reduce((s, d) => s + d.v, 0) * (it.qty ?? 0);
     const now = r.value + divs;
     list.push({
       row: r, since, days: Math.floor((today - it.since) / DAY), cost: r.cost, now, divs,

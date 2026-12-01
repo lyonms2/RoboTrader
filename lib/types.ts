@@ -184,8 +184,9 @@ export type FichaDoc = { at: number; items: TokenFicha[]; missing: string[]; err
 
 // Documento finance/main: dados publicos para as financas (gravado pelo servidor)
 export type FinQuote = {
-  name: string; price: number; change: number; type: "acao" | "fii" | "etf"; at: number;
-  divs: { t: number; v: number }[]; // proventos por cota (data ex), ultimos 2 anos
+  name: string; price: number; change: number | null; type: "acao" | "fii" | "etf"; at: number;
+  divs: { t: number; v: number }[]; // proventos por cota (t = data ex), ultimos 5 anos
+  src?: string; // de onde veio a cotacao (nas antigas, vazio)
 };
 export type TesouroTitle = { name: string; venc: string; pu: number; taxa: number };
 export type FinanceDoc = {

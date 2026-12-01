@@ -48,6 +48,7 @@ export function buildPlano(money: Money, plan: GastosSetup["plan"] = money.setup
   const input: PlanoIn = {
     months, setup, up, saldo: acct?.value ?? null, spend, reserve: s.reserve, reserveMeta: cfg.target?.reserveMonths,
     goalValue: (id) => { const g = (setup.goals ?? []).find((x) => x.id === id); return g?.inv ? s.rows.find((r) => r.item.id === g.inv && r.item.kind !== "bem")?.value ?? 0 : g?.saved ?? 0; },
+    goalReserva: (id) => { const g = (setup.goals ?? []).find((x) => x.id === id); return !!g?.inv && !!(cfg.finance ?? []).find((x) => x.id === g.inv)?.reserva; },
   };
   const alerts: SmartAlert[] = buildAlerts({ months, setup, up, saldo: input.saldo, avg: money.spend, reserve: s.reserve, reserveMonths: s.reserveMonths, hist: nwHist });
   for (const b of budgetAlerts(months, setup))

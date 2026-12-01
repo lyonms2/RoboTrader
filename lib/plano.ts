@@ -32,6 +32,7 @@ export type PlanoIn = {
   spend: number | null; // gasto medio por mes
   reserve: number; reserveMeta?: number; // R$ na reserva e meta em meses
   goalValue: (goalId: string) => number; // quanto ja tem cada meta
+  goalReserva?: (goalId: string) => boolean; // meta que acompanha a propria reserva (nao vira passo repetido)
 };
 
 const num = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -133,7 +134,7 @@ export function pilares(a: PlanoIn): Pilar[] {
     : nada || a.saldo === null ? { estado: "dados", num: "-", frase: nada ? "cadastre suas contas e contas fixas" : "informe o saldo das suas contas" }
     : at.duvida.length ? { estado: "atencao", num: `${at.duvida.length} a conferir`, frase: "não apareceu no extrato importado" }
     : perto && apertado ? { estado: "atencao", num: "apertado", frase: `sobram ${brl(j.min)} depois das contas` }
-    : { estado: "ok", num: "em dia", frase: "o saldo cobre as próximas contas" }) as Pick<Pilar, "estado" | "num" | "frase"> });
+    : { estado: "ok", num: "em dia", frase: j.entra > 0.004 && a.saldo < j.sai - 0.5 ? `cobre contando com ${brl(j.entra)} que devem entrar` : "o saldo cobre as próximas contas" }) as Pick<Pilar, "estado" | "num" | "frase"> });
 
   const p = parcelasMes(months, setup);
   const overdue = setup.cards.flatMap((c) => cardStatus(c, months, today).overdue.map((f) => f.rest));
@@ -169,7 +170,7 @@ export function pilares(a: PlanoIn): Pilar[] {
 export type Linha = { id: string; label: string; v: number };
 export type MesProj = { m: string; ini: number; linhas: Linha[]; fim: number; marcos: string[] };
 export type ESe = { entra?: number; menos?: number; parcela?: { v: number; n: number } }; // por mes, a partir do mes que vem (nao grava nada)
-export type Projecao = { ok: boolean; motivo?: string; meses: MesProj[]; premissas: string[] };
+export type Projecao = { ok: boolean; motivo?: string; meses: MesProj[]; premissas: string[]; alerta?: string };
 
 // O que sobra do historico depois de tirar o que ja entra por outro caminho (fixos, emprestimos, faturas, a receber):
 // outras entradas e gasto do dia a dia, por mes
@@ -268,13 +269,16 @@ export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12,
     bal = cents(bal + sum(L.map((x) => x.v)));
     meses.push({ m, ini, linhas: L, fim: bal, marcos });
   }
+  // entradas cadastradas bem acima do que entrou de verdade: a previsao pode estar otimista
+  const prev = meses[1] ? sum(meses[1].linhas.filter((l) => l.v > 0 && !l.id.startsWith("ese:") && !l.id.startsWith("recv:")).map((l) => l.v)) : 0;
+  const alerta = prev > b.renda * 1.1 + 0.5 ? `A previsão conta com ${brl(prev)} de entradas por mês; nos últimos meses entraram ${brl(b.renda)} em média.` : undefined;
   const premissas = [
     `Médias de ${b.meses.map((m) => monthLabel(m)).join(", ")}.`,
     "Fatura: o maior entre o que já está comprometido e a média das últimas 3 fechadas.",
     "O que você guarda ou investe não entra como gasto.",
     ...(setup.fixos.some((f) => f.entrada) ? [] : ["Sem entrada fixa cadastrada: usamos a média do que entrou."]),
   ];
-  return { ok: true, meses, premissas };
+  return { ok: true, meses, premissas, ...(alerta ? { alerta } : {}) };
 }
 // Primeiro mes que fecha no vermelho e o pior deles
 export function vermelho(p: Projecao) {
@@ -343,7 +347,7 @@ export function passos(a: PlanoIn, plan: GastosSetup["plan"] = a.setup.plan): { 
   type Def = { id: string; tipo: Passo["tipo"]; nome: string; need: (k: number) => number; falta: number; frase: string; by?: string; loan?: GastosSetup["loans"][number] };
   const defs: Def[] = [];
   const at = atrasos(a).certos, lateV = cents(sum(at.map((p) => p.v)));
-  defs.push({ id: "dia", tipo: "dia", nome: "Pôr as contas em dia", falta: lateV, need: () => lateV, frase: lateV ? `${at.length} em atraso: ${brl(lateV)}.` : "Nada em atraso." });
+  defs.push({ id: "dia", tipo: "dia", nome: "Pôr as contas em dia", falta: lateV, need: () => lateV, frase: lateV ? `${at.length} em atraso: ${brl(lateV)}.` : a.saldo === null && !a.up.length ? "Cadastre suas contas para começar." : "Nada em atraso." });
 
   const open = setup.loans.map((l) => ({ l, st: loanStatus(l, today, { months, setup }) })).filter((x) => x.st.left > 0);
   const comJuros = open.filter((x) => (x.l.rate ?? 0) > 0).sort((x, y) => y.l.rate! - x.l.rate!);
@@ -364,8 +368,11 @@ export function passos(a: PlanoIn, plan: GastosSetup["plan"] = a.setup.plan): { 
     const falta = cents(Math.max(0, a.spend * meta - a.reserve));
     defs.push({ id: "reserva", tipo: "reserva", nome: `Reserva de ${num(meta, meta % 1 ? 1 : 0)} meses`, falta, need: () => falta, frase: falta ? `Faltam ${brl(falta)}.` : "Meta completa." });
   }
+  const faltaReserva = defs.find((x) => x.id === "reserva")?.falta ?? 0;
   for (const g of setup.goals ?? []) {
     const st = goalStatus(g, a.goalValue(g.id), today);
+    // meta ligada a um cofrinho da reserva: enquanto a reserva nao completa, o passo da reserva ja cuida dela
+    if (faltaReserva > 0.004 && !plan?.skip?.includes("reserva") && a.goalReserva?.(g.id)) continue;
     defs.push({ id: `meta:${g.id}`, tipo: "meta", nome: `Meta: ${g.name}`, falta: cents(st.left), need: () => cents(st.left), by: g.by, frase: st.done ? "Meta atingida." : `Faltam ${brl(st.left)}${g.by ? ` até ${monthLabel(g.by)}` : ""}.` });
   }
   defs.push({ id: "investir", tipo: "investir", nome: "Investir na sua alocação", falta: Infinity, need: () => Infinity, frase: "Segue as % que você definiu em Alocação alvo." });
@@ -378,8 +385,9 @@ export function passos(a: PlanoIn, plan: GastosSetup["plan"] = a.setup.plan): { 
   const lista: Passo[] = [];
   let k0 = 1, preso = false; // preso = um passo anterior nao termina no horizonte: os seguintes ficam sem data
   for (const d of ativos) {
-    if (d.falta <= 0.004) { lista.push({ id: d.id, tipo: d.tipo, nome: d.nome, estado: "feito", falta: 0, porMes: null, quando: null, frase: d.frase }); continue; }
-    let got = 0, porMes: number | null = null, fim: number | null = null;
+    // sem saldo e sem contas cadastradas nao da para dizer que esta em dia
+    if (d.falta <= 0.004 && !(d.tipo === "dia" && a.saldo === null && !a.up.length)) { lista.push({ id: d.id, tipo: d.tipo, nome: d.nome, estado: "feito", falta: 0, porMes: null, quando: null, frase: d.frase }); continue; }
+    let got = 0, k1 = 0, porMes: number | null = null, fim: number | null = null;
     if (d.tipo === "dia") {
       // as atrasadas ja saem do mes atual na projecao: ficam em dia no primeiro mes que fecha sem faltar
       const k = proj.ok ? E.findIndex((v) => v >= -0.004) : -1;
@@ -393,7 +401,8 @@ export function passos(a: PlanoIn, plan: GastosSetup["plan"] = a.setup.plan): { 
         for (let q = k; q < E.length; q++) min = Math.min(min, E[q]);
         const take = cents(Math.min(Math.max(0, min - piso), need - got));
         if (take > 0.004) {
-          porMes ??= take; got = cents(got + take);
+          if (!k1) k1 = k;
+          got = cents(got + take);
           for (let q = k; q < E.length; q++) E[q] -= take;
         }
         if (got >= need - 0.004) { fim = k; break; }
@@ -408,11 +417,12 @@ export function passos(a: PlanoIn, plan: GastosSetup["plan"] = a.setup.plan): { 
         k0 = fim;
       } else preso = true;
     }
+    if (fim !== null && k1 && got > 0.004) porMes = cents(got / (fim - k1 + 1)); // media do que o passo recebe
     const quando = fim !== null ? addMonths(cur, fim) : null;
     const foraPrazo = d.tipo === "meta" && proj.ok && (d.by ? !quando || quando > d.by : !quando);
     lista.push({ id: d.id, tipo: d.tipo, nome: d.nome, estado: foraPrazo ? "naocabe" : "depois", falta: d.falta, porMes, quando: d.tipo === "investir" ? null : quando, ...(foraPrazo ? { foraPrazo } : {}), frase: d.frase });
   }
-  const agora = lista.find((x) => x.estado !== "feito");
+  const agora = lista.find((x) => x.estado !== "feito" && (proj.ok || x.tipo !== "investir"));
   if (agora) agora.estado = "agora";
   return { lista, pulados: sorted.filter((d) => skip.has(d.id)).map((d) => ({ id: d.id, nome: d.nome })), ok: proj.ok };
 }

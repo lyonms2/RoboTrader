@@ -40,6 +40,7 @@ export default function PlanoProj({ data, sel, onSel, onDados }: { data: PlanoDa
   return (
     <Section title={titulo} id="pl-proj" info={<><p>Quanto deve sobrar nas contas no fim de cada mês, se tudo seguir como está.</p><p>{base.premissas.join(" ")}</p><p>É uma estimativa, não uma garantia.</p></>}>
       <p className="pl-note">Quanto deve sobrar nas contas no fim de cada mês. Hoje: {brl(base.meses[0].ini)}.</p>
+      {base.alerta && <p className="pl-alerta">{base.alerta}</p>}
       <Card className="pl-proj">
         <div className="pl-bars" role="group" aria-label="Saldo previsto por mês" style={{ "--cima": `${cima}px`, "--baixo": `${baixo}px` } as CSSProperties}>
           {p.meses.map((x, i) => {

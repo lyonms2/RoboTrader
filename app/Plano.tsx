@@ -2,12 +2,13 @@
 // Meu plano: como estou (5 pilares), o que corrigir e arrumar os dados. Visual da amostra aprovada em 01/12/2026
 import { useState, type ReactNode } from "react";
 import { CheckCircle2, FileWarning, Lightbulb } from "lucide-react";
-import { todayBR } from "@/lib/gastos";
+import { todayBR, type GastosSetup } from "@/lib/gastos";
 import { FAIXAS, type Destino, type Pilar, type Problema } from "@/lib/plano";
 import { isReadOnly } from "@/lib/paths";
 import { saveSetup } from "./gastosShared";
 import { tell } from "./Dialog";
 import { ancora, usePlano, type Aviso, type Money } from "./planoData";
+import PlanoPassos from "./PlanoPassos";
 import PlanoProj from "./PlanoProj";
 import { EST, valorDe } from "./PlanoCard";
 import { Badge, Button, Card, Fold, List, ListRow, Section, Sheet } from "./ui";
@@ -23,25 +24,26 @@ const REGRA: Record<Pilar["id"], string> = {
 };
 // ---------- tela ----------
 export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
-  // adiar aparece na hora; a gravacao vem depois (o banco pode estar sem rede)
-  const [snooze, setSnooze] = useState<Record<string, string> | null>(null);
-  const plan = snooze ? { ...money.setup.plan, snooze } : money.setup.plan;
-  const [memo, setMemo] = useState(plan);
-  if (memo !== plan && JSON.stringify(memo) !== JSON.stringify(plan)) setMemo(plan);
-  const data = usePlano(money, memo);
+  // adiar e mudar a ordem aparecem na hora; a gravacao vem depois (o banco pode estar sem rede)
+  const [local, setLocal] = useState<GastosSetup["plan"] | null>(null);
+  const plan = local ?? money.setup.plan;
+  const data = usePlano(money, plan);
   const [pil, setPil] = useState<Pilar | null>(null);
   const [adiar, setAdiar] = useState<Problema | null>(null);
   const [mes, setMes] = useState<string | null>(null);
   const ro = isReadOnly();
 
+  const grava = (next: NonNullable<GastosSetup["plan"]>) => {
+    const antes = local;
+    setLocal(next);
+    // troca o mapa inteiro: com merge, uma chave removida continuaria gravada
+    void (async () => saveSetup({ plan: next }, ["plan"]))().catch((e) => { setLocal(antes); void tell(`Não salvou: ${String(e)}`); });
+  };
   const gravaSnooze = (next: Record<string, string>) => {
     // so os que ainda valem (nao deixa lixo no banco)
     const hoje = todayBR();
     const s = Object.fromEntries(Object.entries(next).filter(([, d]) => d > hoje));
-    const antes = snooze;
-    setSnooze(s);
-    // troca o mapa inteiro: com merge, uma chave removida continuaria gravada
-    void (async () => saveSetup({ plan: { ...money.setup.plan, snooze: s } }, ["plan"]))().catch((e) => { setSnooze(antes); void tell(`Não salvou: ${String(e)}`); });
+    grava({ ...plan, snooze: s });
   };
   const ate = (dias: number) => new Date(Date.parse(`${todayBR()}T12:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
   const fechaAdiar = (dias: number) => { if (adiar) gravaSnooze({ ...(plan?.snooze ?? {}), [adiar.id]: ate(dias) }); setAdiar(null); };
@@ -69,7 +71,7 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
       </Section>
 
       <div className="pl-cols">
-        <div className="pl-col">
+        <div className="pl-col a">
           <Section title="O que corrigir" count={data.problemas.length} action="do mais grave ao mais caro"
             info={<>Um problema some sozinho quando os dados mostram que foi resolvido. &quot;Adiar&quot; só esconde até a data escolhida.</>}>
             {data.problemas.length ? (
@@ -97,8 +99,11 @@ export default function Plano({ money, onGo }: { money: Money; onGo: Ir }) {
           )}
         </div>
 
-        <div className="pl-col">
+        <div className="pl-col b">
           <PlanoProj data={data} sel={mes} onSel={setMes} onDados={() => rola("pl-dados")} />
+          <PlanoPassos data={data} plan={plan} onPlan={ro ? undefined : grava} />
+        </div>
+        <div className="pl-col c">
           <Section id="pl-dados" title="Arrumar os dados" count={data.dados.length}>
             {data.dados.length ? <List>{data.dados.map((x) => linha(x, <FileWarning size={18} />, "info"))}</List>
               : <Card><p className="home-empty"><CheckCircle2 size={16} aria-hidden="true" /> Os dados estão em dia.</p></Card>}

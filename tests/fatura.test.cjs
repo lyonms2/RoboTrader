@@ -1,0 +1,116 @@
+// Importar fatura: cenarios conferidos a mao (dados ficticios). Rodar: npm test
+Date.now = () => Date.parse('2026-12-01T15:00:00Z'); // dia fixo: 01/12/2026
+const D = require('path').join(__dirname, '..', '.test-build', 'lib');
+const F = require(D + '/fatura.js'), G = require(D + '/gastos.js');
+let ok = 0, bad = 0, id = 0;
+const eq = (n, a, b) => { const same = typeof b === 'number' ? Math.abs(a - b) < 0.006 : JSON.stringify(a) === JSON.stringify(b); if (same) ok++; else { bad++; console.log('FALHOU', n, '| veio', JSON.stringify(a), '| esperado', JSON.stringify(b)); } };
+const newId = () => 'n' + (++id);
+const card = { id: 'c', name: 'Cartao A', closeDay: 3, dueDay: 10 }; // compras de 03/11 a 02/12 caem na fatura de dezembro
+const g = (d, desc, v, x = {}) => ({ id: 'g' + (++id), d, desc, v, tipo: 'gasto', cat: 'Compras', card: 'c', ...x });
+const M = (items) => { const o = {}; for (const i of items) (o[i.d.slice(0, 7)] ??= { items: [] }).items.push(i); return o; };
+const S = (x = {}) => ({ ...G.EMPTY_SETUP, cards: [card], ...x });
+const L = (d, desc, amount) => ({ d, desc, amount, ext: '' });
+const FM = '2026-12';
+const arq = (raws) => F.linhasDe(raws);
+const roda = (linhas, months, setup = S(), resp = {}, opt = {}) => {
+  const c = opt.card ?? card, a = F.analisar(c, opt.fm ?? FM, linhas, months, setup);
+  const r = F.aplicar(c, opt.fm ?? FM, a, resp, months, { novas: a.novas.map((n) => ({ nova: n, on: true, cat: n.cat })), newId, setup, ...opt });
+  const c2 = r.subs ? { ...c, subs: r.subs } : c;
+  return { a, r, c2, tot: F.totalNoSite(c2, opt.fm ?? FM, r.months), tot2: (fm) => F.totalNoSite(c2, fm, r.months) };
+};
+
+// ---- leitura
+eq('parcela no fim', F.parcela('LOJA ROUPAS 03/10'), { desc: 'LOJA ROUPAS', parc: [3, 10] });
+eq('parcela com nome', F.parcela('Loja - Parcela 3/10'), { desc: 'Loja', parc: [3, 10] });
+eq('parcela 3 de 10', F.parcela('Loja 3 de 10'), { desc: 'Loja', parc: [3, 10] });
+eq('PARC 03/10 no meio', F.parcela('LOJA PARC 03/10 SAO PAULO'), { desc: 'LOJA SAO PAULO', parc: [3, 10] });
+eq('nao e parcela', [F.parcela('POSTO 24').parc, F.parcela('LOJA 10/03').parc, F.parcela('99 APP').parc], [undefined, undefined, undefined]);
+eq('tipos', [['Pagamento recebido', true], ['Estorno Loja', true], ['IOF compra exterior', false], ['Anuidade', false], ['Mercado', false], ['Pagamento de conta Loja', false]].map(([d, e]) => F.tipoLinha(d, e)), ['pagamento', 'credito', 'encargo', 'encargo', 'compra', 'compra']);
+eq('sinal trocado', [F.sinalTrocado([L('2026-11-10', 'A', 10), L('2026-11-11', 'B', 20), L('2026-11-12', 'Pagamento recebido', -30)]), F.sinalTrocado([L('2026-11-10', 'A', -10), L('2026-11-11', 'B', -20), L('2026-11-12', 'Pagamento recebido', 30)])], [true, false]);
+const linhas = arq([L('2026-11-28', 'SUPERMERCADO BOM PRECO', -236.4), L('2026-11-25', 'Estorno loja online', 44.5), L('2026-11-10', 'Anuidade', -22), L('2026-11-12', 'Pagamento recebido', 980)]);
+eq('prova', [F.prova(linhas, 213.9).ok, F.prova(linhas, 214).dif, F.prova(linhas, null).ok], [true, 0.1, false]);
+eq('mes da fatura', [F.mesFatura(card, { linhas, venc: '2026-12-10' }), F.mesFatura(card, { linhas, venc: null })], [FM, FM]);
+
+// ---- fatura simples: total do site = total do banco
+{ const x = roda(linhas, {}); eq('simples', [x.tot, x.r.novas, x.a.pagamentos.length], [213.9, 3, 1]);
+  eq('encargo', x.r.months['2026-11'].items.find((i) => i.desc === 'Anuidade').cat, 'Impostos e tarifas');
+  eq('estorno e credito', x.r.months['2026-11'].items.find((i) => i.desc.startsWith('Estorno')).tipo, 'receita');
+  const de = F.analisar(card, FM, linhas, x.r.months, S()); eq('reimportar nao duplica', [de.novas.length, de.perguntas.length, de.ja.length], [0, 0, 3]);
+  const vol = F.desfazer(x.r.desfazer, x.r.months); eq('desfazer', vol['2026-11'].items.length, 0); }
+// ---- duas compras iguais no mesmo dia
+{ const l = arq([L('2026-11-20', 'PADARIA', -10), L('2026-11-20', 'PADARIA', -10)]); const x = roda(l, {}); eq('iguais', [x.tot, x.r.novas], [20, 2]); eq('iguais de novo', F.analisar(card, FM, l, x.r.months, S()).ja.length, 2); }
+
+// ---- parcela 3/10 com a data da compra original: cai na fatura do arquivo e some da previsao
+{ const l = arq([L('2026-09-14', 'LOJA ROUPAS 03/10', -140)]);
+  eq('onde', F.onde(card, FM, l[0]), { d: '2026-11-14' });
+  const x = roda(l, {}); eq('parcela na fatura certa', [x.tot, x.tot2('2026-11'), x.tot2('2027-01'), x.tot2('2027-07'), x.tot2('2027-08')], [140, 0, 140, 140, 0]);
+  // mes seguinte: o banco traz a 4/10 e ela nao soma com a prevista
+  const l2 = arq([L('2026-09-14', 'LOJA ROUPAS 04/10', -140)]); const y = roda(l2, x.r.months, S(), {}, { fm: '2027-01' });
+  eq('parcela seguinte sozinha', [y.a.perguntas.length, y.a.novas[0].auto !== undefined, y.tot, y.tot2('2027-02')], [0, true, 140, 140]); }
+// banco que mostra a data da parcela (nao a da compra)
+eq('data ja da parcela', F.onde(card, FM, { d: '2026-11-14', desc: 'x', v: 1, tipo: 'compra', parc: [3, 10], n: 0 }), { d: '2026-11-14' });
+// compra no dia do fechamento que o banco jogou em outra fatura
+eq('fat guardada', F.onde(card, FM, { d: '2026-12-03', desc: 'x', v: 1, tipo: 'compra', n: 0 }), { d: '2026-12-03', fat: FM });
+{ const x = roda(arq([L('2026-12-03', 'LOJA X', -50)]), {}); eq('fat conta na fatura do banco', [x.tot, x.tot2('2027-01')], [50, 0]); }
+// virada de ano
+{ const x = roda(arq([L('2026-11-20', 'CURSO 02/03', -90)]), {}, S(), {}, { fm: '2027-01' }); eq('virada de ano', [x.tot, x.tot2('2027-02')], [90, 90]); }
+
+// ---- ja lancado a mao
+{ const m = M([g('2026-11-22', 'Restaurante', 86.5, { cat: 'Alimentacao' })]); const l = arq([L('2026-11-22', 'REST SABOR DA VILA', -86.5)]);
+  const x = roda(l, m); eq('mesma', [x.a.perguntas.map((p) => p.kind), x.tot, x.r.ligadas, x.r.novas], [['mesma'], 86.5, 1, 0]);
+  eq('mantem nome e categoria', [x.r.months['2026-11'].items[0].desc, x.r.months['2026-11'].items[0].cat], ['Restaurante', 'Alimentacao']);
+  eq('sao duas', roda(l, m, S(), { [x.a.perguntas[0].id]: 'outra' }).tot, 173);
+  eq('desfazer volta igual', F.desfazer(x.r.desfazer, x.r.months), m);
+  const d = roda(arq([L('2026-11-22', 'RESTAURANTE VILA', -88)]), m); const pid = d.a.perguntas[0].id;
+  eq('valor diferente', [d.a.perguntas[0].difValor, d.tot, roda(arq([L('2026-11-22', 'RESTAURANTE VILA', -88)]), m, S(), { [pid]: 'meu' }).tot], [true, 88, 86.5]);
+  const k = roda(arq([L('2026-11-05', 'FARMACIA', -86.5)]), m); eq('mesmo valor, longe e outro nome: nao e a mesma', [k.a.perguntas.map((p) => p.kind), k.a.novas.length], [['ausente'], 1]); }
+// lancada numa fatura e cobrada em outra
+{ const m = M([g('2026-12-03', 'Cinema', 58)]); const x = roda(arq([L('2026-12-02', 'CINEMA CENTER', -58)]), m); eq('muda de fatura', [x.a.perguntas[0].kind, x.tot, x.tot2('2027-01')], ['mesma', 58, 0]); }
+// parcelas lancadas a mao (todas de uma vez)
+{ const m = M([1, 2, 3].map((k) => g(`2026-${String(8 + k).padStart(2, '0')}-14`, 'Loja de roupas', 140, { parc: [k, 3] })));
+  const x = roda(arq([L('2026-09-14', 'LJ RPS 03/03', -140)]), m); eq('parcela lancada', [x.a.perguntas.map((p) => p.kind), x.tot], [['mesma'], 140]); }
+// parcela prevista por uma lancada a mao
+{ const m = M([g('2026-10-14', 'Geladeira', 300, { parc: [1, 10], cat: 'Moradia' })]); const x = roda(arq([L('2026-10-14', 'MAGAZINE 02/10', -300)]), m);
+  eq('parcela prevista', [x.a.perguntas.map((p) => p.kind), x.tot, x.tot2('2027-01'), x.tot2('2027-08')], [['parcela'], 300, 300, 300]);
+  eq('continua com o nome', x.r.months['2026-11'].items[0].desc, 'Geladeira'); }
+
+// ---- assinaturas
+const comSub = { ...card, subs: [{ id: 's', desc: 'Streaming', v: 29.9, cat: 'Assinaturas', day: 5, start: '2026-06' }] };
+{ const st = S({ cards: [comSub] }); const l = arq([L('2026-11-05', 'STREAMING MENSAL', -29.9)]); const x = roda(l, {}, st, {}, { card: comSub });
+  eq('assinatura conta uma vez', [x.a.perguntas.map((p) => p.kind), x.tot, x.r.novas], [['assinatura'], 29.9, 0]);
+  const l2 = arq([L('2026-11-05', 'STREAMING MENSAL', -34.9)]);
+  const v = (r, t) => { const y = roda(l2, {}, st, { 'sub:s': r }, { card: comSub }); return [y.tot, G.subValue(y.r.subs[0], '2026-10'), G.subValue(y.r.subs[0], '2026-11'), G.subValue(y.r.subs[0], '2026-12')]; };
+  eq('daqui em diante', v('novo'), [34.9, 29.9, 34.9, 34.9]); eq('so este mes', v('sim'), [34.9, 29.9, 34.9, 29.9]);
+  eq('e outra', roda(l, {}, st, { 'sub:s': 'outra' }, { card: comSub }).tot, 59.8);
+  const n = roda(arq([L('2026-11-20', 'MERCADO', -10)]), {}, st, {}, { card: comSub }); eq('assinatura nao cobrada', [n.a.perguntas.map((p) => p.kind), n.tot, n.r.subs[0].skip], [['subAusente'], 10, ['2026-11']]);
+  eq('cancelada', roda(arq([L('2026-11-20', 'MERCADO', -10)]), {}, st, { 'subaus:s': 'cancelar' }, { card: comSub }).r.subs[0].end, '2026-10');
+  eq('manter', roda(arq([L('2026-11-20', 'MERCADO', -10)]), {}, st, { 'subaus:s': 'manter' }, { card: comSub }).tot, 39.9); }
+
+// ---- nao veio na fatura
+{ const m = M([g('2026-11-29', 'Cinema', 58)]); const l = arq([L('2026-11-20', 'MERCADO', -10)]); const t = (r) => { const x = roda(l, m, S(), r ? { [Object.values(m)[0].items[0].id]: r, ['aus:' + m['2026-11'].items[0].id]: r } : {}); return [x.tot, x.tot2('2027-01')]; };
+  eq('proxima', t(), [10, 58]); eq('manter', t('manter'), [68, 0]); eq('apagar', t('apagar'), [10, 0]);
+  const x = roda(l, m); eq('desfazer proxima', F.desfazer(x.r.desfazer, x.r.months)['2026-11'].items, m['2026-11'].items); }
+
+// ---- parcial e depois fechada
+{ const p1 = arq([L('2026-11-10', 'A LOJA', -10), L('2026-11-12', 'B LOJA', -20)]); const x = roda(p1, {});
+  const p2 = arq([L('2026-11-10', 'A LOJA', -10), L('2026-11-12', 'B LOJA', -20), L('2026-11-30', 'C LOJA', -30)]); const y = roda(p2, x.r.months);
+  eq('parcial + fechada', [y.a.ja.length, y.a.novas.length, y.a.perguntas.length, y.tot], [2, 1, 0, 60]); }
+// ---- ajuste e pagamento
+{ const x = roda(arq([L('2026-11-10', 'A LOJA', -10)]), {}, S(), {}, { ajuste: 5.5 }); eq('ajuste', x.tot, 15.5);
+  const y = roda(arq([L('2026-11-10', 'A LOJA', -10)]), {}, S(), {}, { ajuste: -2 }); eq('ajuste para menos', y.tot, 8); }
+// ---- fechamento cadastrado errado
+{ const l = arq(['05', '10', '20', '26', '28', '29'].map((d) => L('2026-11-' + d, 'x' + d, -1)));
+  eq('sugere fechamento', [F.fechamentoErrado({ ...card, closeDay: 25 }, FM, l), F.fechamentoErrado(card, FM, l)], [30, null]);
+  // sem fat, as faturas continuam iguais
+  const it = [g('2026-11-02', 'a', 5), g('2026-11-03', 'b', 7), g('2026-12-02', 'c', 11), g('2026-12-03', 'd', 13)]; eq('sem fat nada muda', it.map((x) => G.fatOf(card, x)), it.map((x) => G.faturaMonth(card, x.d))); }
+
+// ---- fatura inteira do exemplo aprovado
+{ const c = { ...card, subs: [{ id: 's', desc: 'Streaming', v: 29.9, cat: 'Assinaturas', day: 5, start: '2026-06' }] };
+  const m = M([g('2026-11-22', 'Restaurante', 86.5), ...[1, 2, 3].map((k) => g(`2026-${String(8 + k).padStart(2, '0')}-14`, 'Loja de roupas', 140, { parc: [k, 3] })), g('2026-11-29', 'Cinema', 58)]);
+  const l = arq([['2026-11-28', 'SUPERMERCADO BOM PRECO', -236.4], ['2026-11-26', 'POSTO AVENIDA', -180], ['2026-11-25', 'ESTORNO LOJA ONLINE', 44.5], ['2026-11-24', 'FARMACIA CENTRAL', -64.9], ['2026-11-22', 'REST SABOR DA VILA', -86.5],
+    ['2026-11-20', 'APP DE TRANSPORTE', -23.8], ['2026-11-18', 'PADARIA', -18.5], ['2026-11-16', 'LIVRARIA', -72], ['2026-09-14', 'LOJA ROUPAS 03/03', -140], ['2026-10-12', 'ELETRONICOS 02/06', -310], ['2026-11-10', 'ANUIDADE', -22], ['2026-11-05', 'STREAMING MENSAL', -34.9], ['2026-11-12', 'PAGAMENTO RECEBIDO', 980]].map((x) => L(...x)));
+  eq('prova do exemplo', F.prova(l, 1144.5).ok, true);
+  const x = roda(l, m, S({ cards: [c] }), {}, { card: c });
+  eq('exemplo', [x.a.perguntas.map((p) => p.kind).sort(), x.r.novas, x.r.ligadas, x.tot], [['assinatura', 'ausente', 'mesma', 'mesma'], 9, 3, 1144.5]); }
+
+console.log('fatura: ' + ok + ' certos, ' + bad + ' falhas'); process.exit(bad ? 1 : 0);

@@ -1,5 +1,5 @@
 import {
-  CARD_PAY_CAT, RECV_OUT_CAT, TRANSFER_CAT, accIdOf, accountsOf, addMonths, descKey, umaVezDe, billActive, budgetSpent, cardStatus, catLabel, dayIn, dirOf, faturaMonth, fixoActive, fixoExpected, fixoValue,
+  CARD_PAY_CAT, RECV_OUT_CAT, TRANSFER_CAT, accIdOf, accountsOf, addMonths, descKey, fatOf, umaVezDe, billActive, budgetSpent, cardStatus, catLabel, dayIn, dirOf, faturaMonth, fixoActive, fixoExpected, fixoValue,
   goalStatus, isCardCredit, loanStatus, mesesCheios, monthBills, monthDiff, monthIncomes, monthLabel, monthOf, recvStatus, subCharges, summarize, todayBR,
   type Gasto, type GastosSetup, type MonthDoc,
 } from "./gastos";
@@ -68,7 +68,7 @@ export function parcelasMes(months: Record<string, MonthDoc>, setup: GastosSetup
   for (const c of setup.cards) {
     for (const md of Object.values(months))
       for (const g of md.items)
-        if (g.card === c.id && g.parc && g.parc[1] > 1 && !isCardCredit(g) && g.cat !== RECV_OUT_CAT && faturaMonth(c, g.d) === m) cards += g.tipo === "receita" ? -g.v : g.v;
+        if (g.card === c.id && g.parc && g.parc[1] > 1 && !isCardCredit(g) && g.cat !== RECV_OUT_CAT && fatOf(c, g) === m) cards += g.tipo === "receita" ? -g.v : g.v;
     cards += cardStatus(c, months, today).all.find((f) => f.m === m)?.futuro ?? 0; // parcelas que ainda nao apareceram em extrato
   }
   return { m, loans, cards, total: loans + Math.max(0, cards) };
@@ -231,7 +231,7 @@ export function projecao(a: Pick<PlanoIn, "months" | "setup" | "saldo">, n = 12,
   const recvs = (setup.recvs ?? []).filter((x) => x.kind !== "conta").map((x) => ({ r: x, st: recvStatus(x, months, today) }));
   const esperado = (f: GastosSetup["fixos"][number], m: string) => (f.varia ? fixoExpected(f, cur, months) : fixoValue(f, m));
   // compra no cartao marcada como "foi so uma vez": fora da media das faturas
-  const unicas = (c: GastosSetup["cards"][number], m: string) => sum(Object.values(months).flatMap((md) => md.items).filter((g) => g.umaVez && g.card === c.id && g.tipo === "gasto" && faturaMonth(c, g.d) === m).map((g) => g.v));
+  const unicas = (c: GastosSetup["cards"][number], m: string) => sum(Object.values(months).flatMap((md) => md.items).filter((g) => g.umaVez && g.card === c.id && g.tipo === "gasto" && fatOf(c, g) === m).map((g) => g.v));
   // por cartao: media das 3 ultimas faturas fechadas (desde a primeira acompanhada; mes sem fatura conta zero)
   const cards = setup.cards.map((c) => {
     const all = cardStatus(c, months, today).all;

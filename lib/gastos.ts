@@ -214,7 +214,7 @@ export const addMonths = (m: string, k: number) => {
 export const todayBR = () => new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
 const lastDay = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
 export const dayIn = (m: string, dia: number) => `${m}-${String(Math.min(dia, lastDay(m))).padStart(2, "0")}`;
-const MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 // "nov/26" ou "Novembro de 2026"
 export const monthLabel = (m: string, long = false) => {
   const name = MESES[Number(m.slice(5, 7)) - 1];

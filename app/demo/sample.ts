@@ -1,5 +1,6 @@
 // Dados ficticios para a pagina de demonstracao (so em desenvolvimento). Nada aqui e de ninguem
 import type { ProvDoc } from "@/lib/b3";
+import type { BaseCvm } from "@/lib/empresas";
 import { DEFAULT_CONFIG, type FinanceDoc } from "@/lib/types";
 import { EMPTY_SETUP, addMonths, monthOf, todayBR, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import type { Demo } from "../Dashboard";
@@ -85,6 +86,13 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     nomes: { VEMO3: "Vendida Modelo" }, de: diaHa(900), ate: diaHa(10),
     ultima: { at: ha(5), ks: ["e10"], antes: [], depois: [], novos: [] },
   };
+  const ano0 = Number(t.slice(0, 4)) - 1;
+  const serieCvm = (l: [number, number, number, number | null][]) => Object.fromEntries(l.map((v, i) => [String(ano0 - l.length + 1 + i), v]));
+  const demoCvm: BaseCvm = { gerado: t, fonte: "dados fictícios", licenca: "demonstração", empresas: [
+    { n: "Energia Modelo", s: "Energia Elétrica", tk: ["ENMO3"], a: serieCvm([[300, 560, 800, 1900], [390, 600, 850, 2000], [410, 690, 900, 2100], [430, 705, 1010, 2300], [445, 700, 1080, 2400], [460, 710, 1100, 2500], [980, 720, 1140, 2600]]) },
+    { n: "Banco Modelo", s: "Bancos", f: 1, tk: ["BAMO4"], a: serieCvm([[200, 410, 0, null], [100, 300, 0, null], [210, 430, 0, null], [220, 450, 0, null], [230, 480, 0, null]]) },
+  ] };
+  if (typeof window !== "undefined") (window as { demoCvm?: BaseCvm }).demoCvm = demoCvm;
   if (typeof window !== "undefined") (window as { demoProv?: ProvDoc }).demoProv = papelDemo ? demoProv : undefined;
   const cfg = { ...DEFAULT_CONFIG, finance: kind === "novo" ? [] : [
     { id: "i1", kind: "caixa" as const, name: "Cofrinho", balance: kind === "apertado" ? 1800 : 6100, balanceAt: Date.now() - 40 * 86_400_000, cdiPct: 100, reserva: true },

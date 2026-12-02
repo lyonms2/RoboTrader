@@ -1,4 +1,4 @@
 {
   "compilerOptions": { "target": "ES2022", "module": "commonjs", "moduleResolution": "node10", "ignoreDeprecations": "5.0", "strict": true, "skipLibCheck": true, "esModuleInterop": true, "outDir": ".test-build", "rootDir": "." },
-  "files": ["lib/plano.ts", "lib/patrimonio.ts", "lib/fechamento.ts", "lib/fatura.ts", "lib/faturaTexto.ts", "lib/proventos.ts", "lib/cotacoes.ts", "lib/financeMath.ts", "lib/xlsx.ts", "lib/b3.ts", "lib/renda.ts"]
+  "files": ["lib/plano.ts", "lib/patrimonio.ts", "lib/fechamento.ts", "lib/fatura.ts", "lib/faturaTexto.ts", "lib/proventos.ts", "lib/cotacoes.ts", "lib/financeMath.ts", "lib/xlsx.ts", "lib/b3.ts", "lib/renda.ts", "lib/empresas.ts"]
 }

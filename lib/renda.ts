@@ -103,3 +103,26 @@ export function concentracao(linhas: LinhaRenda[], por: "empresa" | "tipo" | "se
   const tot = Object.values(g).reduce((s, x) => s + x.v, 0);
   return Object.entries(g).map(([k, x]) => ({ k, nome: por === "tipo" ? TIPO_NOME[k as TipoPapel] : por === "setor" ? k : x.tks.sort().join(" e "), v: r2(x.v), p: tot > 0 ? x.v / tot : 0 })).sort((a, b) => b.v - a.v);
 }
+
+// Minha regua: com a mediana por cota dos ultimos 5 anos (365 dias cada), que preco daria a taxa que a pessoa escolheu.
+// E so a conta dela: nao e preco justo nem recomendacao. Menos de 3 anos com pagamento = historico curto, sem conta
+export function regua(divs: Div[], preco: number | null, taxa: number, now = Date.now()) {
+  const anos = [0, 1, 2, 3, 4].map((k) => divs.filter((d) => d.t > now - (k + 1) * ANO && d.t <= now - k * ANO).reduce((s, d) => s + d.v, 0));
+  const pagos = anos.filter((v) => v > 0).length;
+  if (pagos < 3) return { anos, mediana: null, teto: null, hoje: null };
+  const s = [...anos].sort((a, b) => a - b), med = s[2];
+  return { anos, mediana: med, teto: taxa > 0 ? med / taxa : null, hoje: preco ? med / preco : null };
+}
+
+// Imposto (Lei 15.270/2025, desde 01/2026): dividendos acima de R$ 50 mil no mes, pagos pela mesma empresa a pessoa fisica,
+// tem 10% retidos na fonte sobre o total. Conta so dividendo de acao (JCP e rendimento de FII tem regra propria)
+export const LIMITE_MES = 50_000;
+export function maiorMes(linhas: LinhaRenda[]) {
+  const g: Record<string, number> = {};
+  for (const l of linhas) {
+    if (l.tipo !== "acao") continue;
+    for (const p of l.pgtos) if (p.t === undefined || p.t === "dividendo") g[`${l.tk.slice(0, 4)}|${p.d.slice(0, 7)}`] = (g[`${l.tk.slice(0, 4)}|${p.d.slice(0, 7)}`] ?? 0) + p.v;
+  }
+  const top = Object.entries(g).sort((a, b) => b[1] - a[1])[0];
+  return top ? { raiz: top[0].split("|")[0], mes: top[0].split("|")[1], v: r2(top[1]), passou: top[1] > LIMITE_MES } : null;
+}

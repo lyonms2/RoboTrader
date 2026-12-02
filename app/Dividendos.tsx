@@ -5,7 +5,7 @@ import { FileUp } from "lucide-react";
 import type { ProvDoc } from "@/lib/b3";
 import { acharEmpresa, analisar, carregarCvm, type BaseCvm, type Empresa } from "@/lib/empresas";
 import type { FinRow } from "@/lib/financeMath";
-import { concentracao, minhaRenda, type LinhaRenda } from "@/lib/renda";
+import { LIMITE_MES, concentracao, maiorMes, minhaRenda, regua, type LinhaRenda } from "@/lib/renda";
 import type { FinItem, FinanceDoc } from "@/lib/types";
 import { ExtratoInfo } from "./ExtratoB3";
 import Note from "./Note";
@@ -98,6 +98,8 @@ export default function Dividendos({ rows, fin, dados, items, gasto, onImportar,
           {conc.length > 0 && <p className="dv-obs">{por === "empresa" ? `${conc[0].nome}: ${pct(conc[0].p, 0)} da sua renda de dividendos. Ações da mesma empresa contam juntas.` : por === "setor" ? `${conc[0].nome}: ${pct(conc[0].p, 0)} da sua renda de dividendos. Setor pelo cadastro da CVM.` : "Ações e fundos imobiliários contam juntos no total."}</p>}
         </Card>
       </div>
+
+      <Regua linhas={r.linhas} fin={fin} />
 
       <div className="dv-lista">
         <div className="dv-cab" aria-hidden="true"><span>Papel</span><span>Recebeu</span><span>Sobre o que pagou</span><span>Sobre o preço de hoje</span><span>Situação</span></div>
@@ -211,3 +213,43 @@ function Contas({ e, cvm }: { e: Empresa; cvm: BaseCvm }) {
     </>
   );
 }
+
+// Minha regua e Imposto. A regua e a conta da pessoa com a taxa que ela escolheu: sem cor de "bom" ou "ruim", sem preco justo
+const TAXAS = [0.06, 0.08, 0.1, 0.12];
+function Regua({ linhas, fin }: { linhas: LinhaRenda[]; fin: FinanceDoc | null }) {
+  const [taxa, setTaxaS] = useState(() => { try { const v = Number(localStorage.getItem("reguaTaxa")); return TAXAS.includes(v) ? v : 0.08; } catch { return 0.08; } });
+  const setTaxa = (v: number) => { setTaxaS(v); try { localStorage.setItem("reguaTaxa", String(v)); } catch { /* sem armazenamento */ } };
+  const papeis = linhas.filter((l) => l.itens.length && l.tipo !== "etf" && fin?.quotes?.[l.tk]).map((l) => ({ l, g: regua(fin!.quotes[l.tk].divs, l.preco, taxa) }));
+  const im = maiorMes(linhas);
+  return (
+    <div className="dv-cols">
+      {papeis.length > 0 && <Card>
+        <div className="dv-h"><h3>Minha régua</h3></div>
+        <b className="dv-q">Quero receber por ano, no mínimo</b>
+        <div className="dv-abas" role="group" aria-label="Taxa por ano">
+          {TAXAS.map((x) => <button key={x} type="button" aria-pressed={taxa === x} onClick={() => setTaxa(x)}>{pct(x, 0)}</button>)}
+        </div>
+        <div className="dv-reg">{papeis.map(({ l, g }) => (
+          <div key={l.tk}>
+            <span><b>{l.tk}</b>{g.teto !== null ? <small>mediana {brl(g.mediana!, 2)} por cota</small> : <small>menos de 3 anos com pagamento</small>}</span>
+            <span>{g.teto !== null ? <b>até {brl(g.teto)}</b> : <b>-</b>}{g.hoje !== null && l.preco ? <small>hoje {brl(l.preco)} dá {pct(g.hoje)}</small> : null}</span>
+          </div>
+        ))}</div>
+        <p className="dv-obs">É a conta da sua régua: o preço até o qual a mediana por cota dos últimos 5 anos daria {pct(taxa, 0)} ao ano. A mediana deixa de lado um ano fora do padrão.
+          O passado não garante o próximo pagamento, e isto não é preço justo nem recomendação.</p>
+      </Card>}
+      <Card>
+        <div className="dv-h"><h3>Imposto</h3></div>
+        <div className="b3-lista">
+          <div><span>Maior valor de uma empresa num mês, em 12 meses</span><b>{im ? brl(im.v) : "-"}</b></div>
+          {im && <div><span>Quando</span><b>{linhas.filter((x) => x.tk.startsWith(im.raiz)).map((x) => x.tk).join(" e ")} · {mesNome(im.mes, true)} de {im.mes.slice(0, 4)}</b></div>}
+        </div>
+        {im?.passou ? <p className="prov-odd small"><b>Passou de {brl(LIMITE_MES)} num mês.</b> Nesse caso a empresa retém 10% do total pago no mês. Confira no informe de rendimentos.</p>
+          : <p className="dv-obs">Dividendos de uma mesma empresa acima de {brl(LIMITE_MES)} no mês têm 10% retidos na fonte, sobre o total. {im ? "Você ficou abaixo disso em todos os meses." : ""}</p>}
+        <p className="dv-obs">Lei 15.270/2025, desde janeiro de 2026, para pessoa física. Conta só dividendo de ação; JCP e rendimento de FII têm regras próprias.
+          Quem recebe mais de R$ 600 mil por ano entra também no imposto mínimo anual. Para valores grandes, confirme com um contador.</p>
+      </Card>
+    </div>
+  );
+}
+

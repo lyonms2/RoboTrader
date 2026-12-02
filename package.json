@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "npm test && next build",
     "start": "next start",
-    "test": "tsc -p tsconfig.test.json && node tests/plano.test.cjs && node tests/fatura.test.cjs && node tests/proventos.test.cjs && node tests/b3.test.cjs && node tests/renda.test.cjs && node tests/empresas.test.cjs"
+    "test": "tsc -p tsconfig.test.json && node tests/plano.test.cjs && node tests/fatura.test.cjs && node tests/proventos.test.cjs && node tests/b3.test.cjs && node tests/renda.test.cjs && node tests/empresas.test.cjs && node tests/contas.test.cjs"
   },
   "dependencies": {
     "firebase": "12.19.0",

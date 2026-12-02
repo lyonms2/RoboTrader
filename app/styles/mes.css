@@ -110,3 +110,4 @@ button.mes-bill-txt:not(:disabled):hover .mes-bill-name { text-decoration: under
 /* centavos menores no resumo do mes (cabe no celular sem arredondar) */
 .mes-stats .ui-money.size-lg { letter-spacing: 0; font-weight: 700; }
 .mes-stats .ui-money .cents { font-size: 0.72em; }
+.pay-late { display: flex; flex-direction: column; gap: var(--s-2); padding: 12px 14px; border-radius: var(--r-md); background: var(--warn-soft); } .pay-late p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--text-2); } .pay-late > p:first-child { color: var(--warn); } .pay-late b { color: var(--text); }

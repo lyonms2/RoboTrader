@@ -59,6 +59,8 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
   const s = summarize(items, { m, months });
   const avg = avgMonthly(months);
   const bills = monthBills(m, items, setup, months);
+  // contas do mes anterior ainda sem pagamento (para perguntar se um pagamento deste mes era delas)
+  const prevOpen = new Set(monthBills(addMonths(m, -1), months[addMonths(m, -1)]?.items ?? [], setup, months).filter((b) => b.fixo && !b.paid && !b.card).map((b) => b.ref));
   const recs = monthReceipts(m, months, setup);
   const recLeft = recs.filter((x) => x.row.status !== "recebida");
   // entradas fixas do mes (aluguel recebido, salario...)
@@ -129,11 +131,13 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
   };
   // Pagou a conta do mes: liga ao lancamento do extrato (e aprende a descricao), "by:" outra pessoa pagou (abate o que ela deve),
   // ou lanca o pagamento com a conta/cartao escolhido. Valor e data vem da folha Pagar
-  const launch = async (p: Bill, src: string, opt?: { v: number; d: string }) => {
+  const launch = async (p: Bill, src: string, opt?: { v: number; d: string; multa?: number }) => {
     if (src.startsWith("item:")) {
-      const g = items.find((x) => x.id === src.slice(5));
+      const g = Object.values(months).flatMap((md) => md.items).find((x) => x.id === src.slice(5)) ?? items.find((x) => x.id === src.slice(5));
       if (!g) return;
-      await saveMonth(m, items.map((x) => (x.id === g.id ? { ...x, ref: p.ref } : x)));
+      const gm0 = monthOf(g.d);
+      const lista = gm0 === m ? items : months[gm0]?.items ?? [];
+      await saveMonth(gm0, lista.map((x) => (x.id === g.id ? clean({ ...x, ref: p.ref, fm: gm0 === m ? undefined : m }) : x)));
       const f = setup.fixos.find((x) => x.id === p.ref);
       const key = descKey(g.desc);
       if (f && key && !(f.keys ?? []).includes(key)) await saveSetup({ fixos: setup.fixos.map((x) => (x.id === f.id ? { ...x, keys: [...(x.keys ?? []), key] } : x)) });
@@ -142,14 +146,18 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
     if (!opt || !(opt.v > 0) || !opt.d) return;
     const gm = monthOf(opt.d);
     const base = gm === m ? items : months[gm]?.items ?? [];
+    const fm = gm === m ? {} : { fm: m }; // pago em outro mes: continua sendo a conta deste mes
+    // multa e juros do atraso: lancamento separado (nao muda o valor da conta nem a media dela)
+    const multa = opt.multa && opt.multa > 0 ? [{ id: newId(), d: opt.d, desc: `${p.desc} (multa e juros)`, v: opt.multa, tipo: "gasto" as const, io: "out" as const, cat: "Impostos e tarifas", src: "manual" as const }] : [];
     if (src.startsWith("by:")) {
       const r = (setup.recvs ?? []).find((x) => x.id === src.slice(3));
       if (!r) return;
-      await saveMonth(gm, [...base, { id: newId(), d: opt.d, desc: `${p.desc} (pago por ${r.name})`, v: opt.v, tipo: "gasto", cat: p.cat, src: "manual", ref: p.ref, by: r.id }]);
+      await saveMonth(gm, [...base, { id: newId(), d: opt.d, desc: `${p.desc} (pago por ${r.name})`, v: opt.v, tipo: "gasto", cat: p.cat, src: "manual", ref: p.ref, by: r.id, ...fm }]);
       return;
     }
     const where = src.startsWith("card:") ? { card: src.slice(5) } : src.startsWith("acc:") ? { acc: src.slice(4) } : p.card ? { card: p.card } : {};
-    await saveMonth(gm, [...base, { id: newId(), d: opt.d, desc: p.desc, v: opt.v, tipo: "gasto", io: "out", cat: p.cat, src: p.parc ? "emprestimo" : "fixo", ref: p.ref, ...where, ...(p.parc ? { parc: p.parc } : {}) }]);
+    await saveMonth(gm, [...base, { id: newId(), d: opt.d, desc: p.desc, v: opt.v, tipo: "gasto", io: "out", cat: p.cat, src: p.parc ? "emprestimo" : "fixo", ref: p.ref, ...where, ...(p.parc ? { parc: p.parc } : {}), ...fm },
+      ...multa.map((x) => ({ ...x, ...where }))]);
   };
 
   // sugestao recusada: esse lancamento nao e desta conta (nao sugere de novo)
@@ -162,8 +170,9 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
     const f = setup.fixos.find((x) => x.id === b.ref);
     if (!g || !f) return;
     // lancado pelo "paguei com" (nao veio de extrato): apaga; veio do extrato: so desliga
-    if (g.ref === f.id && (g.src === "fixo" || g.by)) await saveMonth(m, items.filter((x) => x.id !== g.id));
-    else if (g.ref === f.id) await saveMonth(m, items.map((x) => (x.id === g.id ? clean({ ...x, ref: undefined }) : x)));
+    const gm0 = monthOf(g.d), lista = gm0 === m ? items : months[gm0]?.items ?? [];
+    if (g.ref === f.id && (g.src === "fixo" || g.by)) await saveMonth(gm0, lista.filter((x) => x.id !== g.id));
+    else if (g.ref === f.id) await saveMonth(gm0, lista.map((x) => (x.id === g.id ? clean({ ...x, ref: undefined, fm: undefined }) : x)));
     const key = descKey(g.desc);
     await saveSetup({ fixos: setup.fixos.map((x) => (x.id === f.id ? { ...x, keys: (x.keys ?? []).filter((k) => k !== key), notIds: [...(x.notIds ?? []), g.id] } : x)) });
   };
@@ -176,9 +185,10 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
     const f = setup.fixos.find((x) => x.id === b.ref);
     if (!f) return;
     if (src.startsWith("item:")) {
-      const g = items.find((x) => x.id === src.slice(5));
+      const g = Object.values(months).flatMap((md) => md.items).find((x) => x.id === src.slice(5)) ?? items.find((x) => x.id === src.slice(5));
       if (!g) return;
-      await saveMonth(m, items.map((x) => (x.id === g.id ? { ...x, ref: f.id } : x)));
+      const gm0 = monthOf(g.d), lista = gm0 === m ? items : months[gm0]?.items ?? [];
+      await saveMonth(gm0, lista.map((x) => (x.id === g.id ? clean({ ...x, ref: f.id, fm: gm0 === m ? undefined : m }) : x)));
       const key = descKey(g.desc);
       if (key && !(f.keys ?? []).includes(key)) await saveSetup({ fixos: setup.fixos.map((x) => (x.id === f.id ? { ...x, keys: [...(x.keys ?? []), key] } : x)) });
       return;
@@ -186,7 +196,7 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
     if (!opt || !(opt.v > 0) || !opt.d) return;
     const gm = monthOf(opt.d);
     const base = gm === m ? items : months[gm]?.items ?? [];
-    await saveMonth(gm, [...base, { id: newId(), d: opt.d, desc: b.desc, v: opt.v, tipo: tipoOfCat(b.cat) ?? "receita", io: "in", cat: b.cat, src: "fixo", ref: f.id,
+    await saveMonth(gm, [...base, { id: newId(), d: opt.d, desc: b.desc, v: opt.v, tipo: tipoOfCat(b.cat) ?? "receita", io: "in", cat: b.cat, src: "fixo", ref: f.id, ...(gm === m ? {} : { fm: m }),
       ...(src.startsWith("acc:") ? { acc: src.slice(4) } : {}) }]);
   };
   const HOW: Record<string, string> = { ligado: "ligado", nome: "pelo nome no extrato", "valor-cat": "pelo valor, mesma categoria", valor: "só pelo valor (outra categoria)" };
@@ -281,6 +291,12 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
           </>
           : <Button variant="primary" size="sm" onClick={() => setPay({ kind: income ? "income" : "bill", ref: p.ref })}>{income ? "Recebi" : "Pagar"}</Button>}
       </div>
+      {p.paid && p.fixo && !income && !p.paid.fm && p.paid.ref === p.ref && p.paid.d < p.d && prevOpen.has(p.ref) && (
+        <div className="mes-sug">
+          <span>Pago em {dm(p.paid.d)}, antes deste vencimento, e a conta de {MES_OPTS[Number(addMonths(m, -1).slice(5, 7)) - 1]} ficou em aberto. Este pagamento é de {MES_OPTS[Number(addMonths(m, -1).slice(5, 7)) - 1]}?</span>
+          <Button variant="link" size="sm" onClick={() => saveMonth(m, items.map((x) => (x.id === p.paid!.id ? { ...x, fm: addMonths(m, -1) } : x)))}>sim, é de {MES_OPTS[Number(addMonths(m, -1).slice(5, 7)) - 1]}</Button>
+        </div>
+      )}
       {!p.paid && p.sug && (
         <div className="mes-sug">
           <span>Parece ser <b>{p.sug.desc.slice(0, 30)} {brl(p.sug.v)}</b> ({dm(p.sug.d)}){p.sugHow === "valor" ? `, em ${catLabel(p.sug.cat)}` : ""}</span>
@@ -474,7 +490,7 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
       </Fold>
 
       <Sheet open={!!(payBill || payRec)} onClose={() => setPay(null)} title={payBill ? `${pay?.kind === "income" ? "Recebi" : "Pagar"}: ${payBill.desc}` : payRec ? `Recebi: ${payRec.r.name}` : ""}>
-        {payBill && <PaySheet key={payBill.ref} p={payBill} income={pay?.kind === "income"} m={m} items={items} incomes={incomes} setup={setup}
+        {payBill && <PaySheet key={payBill.ref} p={payBill} income={pay?.kind === "income"} m={m} items={[...items, ...(months[addMonths(m, 1)]?.items ?? []).filter((g) => !g.fm)]} incomes={incomes} setup={setup}
           onPick={async (src, opt) => { await (pay?.kind === "income" ? onIncome(payBill, src, opt) : launch(payBill, src, opt)); setPay(null); }}
           onRemove={payBill.once ? async () => { await removeOnce(payBill); setPay(null); } : undefined} />}
         {payRec && <RecvSheet x={payRec} items={items} accs={accs} onPick={async (v) => { await onRecv(payRec, v); setPay(null); }} />}
@@ -534,9 +550,10 @@ function FlowBox({ items, setup }: { items: Gasto[]; setup: GastosSetup }) {
 // Folha Pagar (ou Recebi, na entrada fixa): ligar ao extrato com a sugestao no topo, ou lancar com valor e data de verdade
 function PaySheet({ p, income, m, items, incomes, setup, onPick, onRemove }: {
   p: Bill; income?: boolean; m: string; items: Gasto[]; incomes: Bill[]; setup: GastosSetup;
-  onPick: (src: string, opt?: { v: number; d: string }) => Promise<void>; onRemove?: () => Promise<void>;
+  onPick: (src: string, opt?: { v: number; d: string; multa?: number }) => Promise<void>; onRemove?: () => Promise<void>;
 }) {
   const accs = accountsOf(setup);
+  const [multa, setMulta] = useState("");
   const t0 = todayBR();
   const [v, setV] = useState(fmt(p.v));
   const [d, setD] = useState(monthOf(t0) === m ? t0 : p.d);
@@ -547,8 +564,11 @@ function PaySheet({ p, income, m, items, incomes, setup, onPick, onRemove }: {
     ? items.filter((g) => !g.card && !g.ref && g.tipo !== "gasto" && dirOf(g) > 0 && !incomes.some((x) => x.paid?.id === g.id))
     : items.filter((g) => g.tipo === "gasto" && !g.ref && !g.card))
     .sort((a, b) => Number(b.id === p.sug?.id) - Number(a.id === p.sug?.id) || Number(b.cat === p.cat) - Number(a.cat === p.cat) || Math.abs(a.v - p.v) - Math.abs(b.v - p.v)).slice(0, 6);
-  const go = async (s: string, opt?: { v: number; d: string }) => { setBusy(true); try { await onPick(s, opt); } finally { setBusy(false); } };
+  const go = async (s: string, opt?: { v: number; d: string; multa?: number }) => { setBusy(true); try { await onPick(s, opt); } finally { setBusy(false); } };
   const val = Math.round(num(v) * 100) / 100;
+  const mul = Math.round(num(multa) * 100) / 100;
+  const atraso = !income && !!d && d > p.d;
+  const dias = atraso ? Math.round((Date.parse(`${d}T12:00:00Z`) - Date.parse(`${p.d}T12:00:00Z`)) / 86_400_000) : 0;
   return (
     <div className="pay-sheet">
       <p className="pay-sum"><span>{income ? "Esperado" : "Valor"} <b>{p.varia ? "~" : ""}{brl(p.v)}</b></span><span>{income ? "cai" : "vence"} em {dm(p.d)}</span></p>
@@ -562,7 +582,7 @@ function PaySheet({ p, income, m, items, incomes, setup, onPick, onRemove }: {
         </List>
       </>}
       <p className="ls-label">{cands.length ? "Ou lance aqui (não vem em extrato)" : income ? "Onde caiu" : "Com o que pagou"}</p>
-      <form className="pay-form" onSubmit={(e) => { e.preventDefault(); if (val > 0 && d && src) void go(src, { v: val, d }); }}>
+      <form className="pay-form" onSubmit={(e) => { e.preventDefault(); if (val > 0 && d && src) void go(src, { v: val, d, ...(atraso && mul > 0 ? { multa: mul } : {}) }); }}>
         <label>{income ? "Caiu na conta" : "Pagou com"}
           <select value={src} onChange={(e) => setSrc(e.target.value)}>
             {accs.map((a) => <option key={a.id} value={`acc:${a.id}`}>conta {a.name}{a.noStatement ? " (sem extrato)" : ""}</option>)}
@@ -574,6 +594,11 @@ function PaySheet({ p, income, m, items, incomes, setup, onPick, onRemove }: {
           <label>Valor (R$)<input value={v} inputMode="decimal" onChange={(e) => setV(e.target.value)} /></label>
           <label>Data<input type="date" value={d} onChange={(e) => setD(e.target.value)} /></label>
         </div>
+        {atraso && <div className="pay-late">
+          <p>Pago {dias} {dias === 1 ? "dia" : "dias"} depois do vencimento ({dm(p.d)}). Teve multa ou juros?</p>
+          <label>Multa e juros (R$)<input value={multa} inputMode="decimal" placeholder="0,00" onChange={(e) => setMulta(e.target.value)} /></label>
+          {mul > 0 && <p className="pay-tot">Total pago: <b>{brl(val + mul)}</b>. A multa entra separada, em Impostos e tarifas, e não muda o valor da conta.</p>}
+        </div>}
         <Button type="submit" variant="primary" block disabled={busy || !(val > 0) || !d || !src}>{busy ? "Salvando..." : income ? "Lançar a entrada" : "Lançar o pagamento"}</Button>
       </form>
       {onRemove && <Button variant="danger" size="sm" className="pay-remove" onClick={() => void onRemove()}>Apagar esta conta a pagar</Button>}

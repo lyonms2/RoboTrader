@@ -17,6 +17,7 @@ export type Gasto = {
   ext?: string; // id da transacao no extrato (evita importar duas vezes)
   card?: string; // id do cartao (compra no credito)
   fat?: string; // AAAA-MM: fatura em que o banco cobrou, quando a data da compra daria outra
+  fm?: string; // AAAA-MM: mes da conta que este pagamento quitou, quando foi pago em outro mes (atrasada ou adiantada)
   parc?: [number, number]; // parcela k de n
   ref?: string; // id do fixo / emprestimo que gerou o lancamento
   io?: "in" | "out"; // entrou ou saiu da conta (importante nos neutros: guardar no cofrinho sai, resgatar entra)
@@ -481,7 +482,7 @@ export function fixoHistory(f: Fixo, m: string, months: Record<string, MonthDoc>
   const out: { m: string; v: number }[] = [];
   for (let k = 1; k <= 6 && out.length < 3; k++) {
     const mm = addMonths(m, -k);
-    const hit = (months[mm]?.items ?? []).find((i) => (f.entrada ? !i.card && i.tipo !== "gasto" && dirOf(i) > 0 : i.tipo === "gasto") && fixoLinked(f, i));
+    const hit = itemsDaConta(mm, months[mm]?.items ?? [], months).find((i) => (f.entrada ? !i.card && i.tipo !== "gasto" && dirOf(i) > 0 : i.tipo === "gasto") && fixoLinked(f, i));
     if (hit) out.push({ m: mm, v: hit.v });
   }
   return out;
@@ -527,7 +528,15 @@ export function billActive(f: Fixo, m: string, setup: GastosSetup, months?: Reco
   return !!f.start && m > f.start && m <= monthOf(todayBR()) && !onceSettled(f, setup, months, m);
 }
 const nameWords = (s: string) => plain(s).split(" ").filter((w) => w.length > 3 && !/^(conta|pagamento|parcela|boleto)$/.test(w));
-export function monthBills(m: string, items: Gasto[], setup: GastosSetup, months?: Record<string, MonthDoc>): Bill[] {
+// Pagamentos que contam para as contas do mes m: os do mes (menos os que quitaram conta de outro mes) e os de ate 3 meses
+// antes ou depois marcados com fm = m (conta de novembro paga em 1/12 continua sendo de novembro)
+export function itemsDaConta(m: string, items: Gasto[], months?: Record<string, MonthDoc>) {
+  const de = addMonths(m, -3), ate = addMonths(m, 3);
+  const fora = months ? Object.entries(months).filter(([k]) => k !== m && k >= de && k <= ate).flatMap(([, md]) => md.items.filter((i) => i.fm === m)) : [];
+  return [...items.filter((i) => !i.fm || i.fm === m), ...fora];
+}
+export function monthBills(m: string, items0: Gasto[], setup: GastosSetup, months?: Record<string, MonthDoc>): Bill[] {
+  const items = itemsDaConta(m, items0, months);
   const used = new Set<string>();
   const suggested = new Set<string>();
   type Opt = { name?: (i: Gasto) => boolean; not?: string[]; card?: string };
@@ -589,7 +598,8 @@ export function monthBills(m: string, items: Gasto[], setup: GastosSetup, months
 }
 // Entradas fixas do mes (aluguel recebido, salario...): recebida quando ha uma entrada no extrato ligada a ela, com o nome dela
 // (ou descricao ja aprendida) ou com o mesmo valor (2%) na mesma categoria. So entradas: gasto e compra no cartao nunca contam
-export function monthIncomes(m: string, items: Gasto[], setup: GastosSetup, months?: Record<string, MonthDoc>): Bill[] {
+export function monthIncomes(m: string, items0: Gasto[], setup: GastosSetup, months?: Record<string, MonthDoc>): Bill[] {
+  const items = itemsDaConta(m, items0, months);
   const used = new Set<string>();
   const out: Bill[] = [];
   for (const f of setup.fixos) {

@@ -211,6 +211,11 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "O aviso amarelo aparece quando ela pagou mais do que lucrou, pagou num ano de prejuízo ou pagou mais de 1,5 vez a mediana dos 4 anos anteriores.",
       "\"Saúde da empresa\" mostra lucro, caixa das operações e dívida líquida do último ano fechado. Em banco, seguradora e bolsa a dívida líquida não se aplica.",
     ], tips: ["São fatos das demonstrações entregues à CVM, com o ano na tela. O site não dá nota nem diz o que comprar ou vender."] },
+    { title: "Minha régua e imposto dos dividendos", steps: [
+      "Em Dividendos, \"Minha régua\": escolha quanto quer receber por ano (6%, 8%, 10% ou 12%). Para cada papel, o site mostra até que preço a mediana por cota dos últimos 5 anos daria essa taxa, e quanto ela dá com o preço de hoje.",
+      "Papel com menos de 3 anos pagando não entra na conta.",
+      "\"Imposto\" mostra o maior valor que uma mesma empresa pagou num mês. Acima de R$ 50 mil no mês, a empresa retém 10% do total (Lei 15.270/2025).",
+    ], tips: ["A régua é a sua conta, não preço justo nem recomendação de investimento. Para imposto com valores grandes, confirme com um contador."] },
     { title: "Importar o extrato da B3", steps: [
       "Na Área do Investidor da B3, em Extratos, baixe em Excel a Movimentação (desde a primeira compra, se puder) e a Posição de hoje.",
       "Em Patrimônio → Investimentos, no bloco Dividendos, toque em \"Importar extrato\" e escolha os arquivos juntos.",

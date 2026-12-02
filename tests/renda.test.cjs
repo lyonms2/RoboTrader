@@ -51,4 +51,16 @@ eq('mesma empresa junta', R.concentracao(c.linhas, 'empresa').map((x) => [x.nome
 eq('por tipo', R.concentracao(c.linhas, 'tipo').map((x) => [x.nome, x.p]), [['Ações', 0.75], ['Fundos imobiliários', 0.25]]);
 eq('sem renda', R.concentracao([], 'tipo'), []);
 eq('tipo pelo codigo', [R.tipoPapel('ABCD34'), R.tipoPapel('ABCD11'), R.tipoPapel('ABCD4'), R.tipoPapel('ABCD39', { type: 'etf' })], ['bdr', 'outro', 'acao', 'etf']);
+// ---- regua
+const anosDe = (vs) => vs.map((v, k) => ex(`${2026 - k}-06-10`, v)).filter((x) => x.v > 0);
+const rg = R.regua(anosDe([2.5, 1.9, 1.8, 2.1, 1.7]), 27.1, 0.08);
+eq('regua: mediana de 5 anos', [rg.mediana, rg.teto, Math.round(rg.hoje * 1e4) / 1e4], [1.9, 23.75, 0.0701]);
+eq('regua: um ano fora do padrao pesa pouco', R.regua(anosDe([9, 1.9, 1.8, 2.1, 1.7]), 27.1, 0.08).mediana, 1.9);
+eq('regua: historico curto', [R.regua(anosDe([2, 2, 0, 0, 0]), 10, 0.08).teto, R.regua(anosDe([2, 2, 2, 0, 0]), 10, 0.08).mediana], [null, 2]);
+eq('regua: sem preco', R.regua(anosDe([1, 1, 1, 1, 1]), null, 0.1).hoje, null);
+// ---- imposto
+const L = (tk, tipo, pgtos) => ({ tk, tipo, pgtos });
+eq('maior mes por empresa, so dividendo de acao', R.maiorMes([L('AAAA3', 'acao', [{ d: '2026-03-10', v: 30000, t: 'dividendo' }, { d: '2026-03-20', v: 5000, t: 'jcp' }]), L('AAAA4', 'acao', [{ d: '2026-03-25', v: 21000 }]), L('FFFF11', 'fii', [{ d: '2026-03-10', v: 90000 }])]), { raiz: 'AAAA', mes: '2026-03', v: 51000, passou: true });
+eq('abaixo do limite', R.maiorMes([L('AAAA3', 'acao', [{ d: '2026-03-10', v: 50000, t: 'dividendo' }])]).passou, false);
+eq('sem dividendo', R.maiorMes([]), null);
 console.log('renda: ' + ok + ' certos, ' + bad + ' falhas'); process.exit(bad ? 1 : 0);

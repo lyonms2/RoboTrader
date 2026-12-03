@@ -1,6 +1,6 @@
 import { adminDb } from "./firebaseAdmin";
 import { fetchDaily } from "./market";
-import { DEFAULT_PARAMS, decide, runStrategy, signalChanges, signalEvents } from "./strategy";
+import { decide, paramsDe, runStrategy, signalChanges, signalEvents } from "./strategy";
 import { DEFAULT_CONFIG, SYMBOLS, type AppConfig, type LatestDoc, type LighterSyncDoc, type WalletDoc } from "./types";
 import { syncLighter } from "./lighter";
 import { effectiveConfig } from "./positions";
@@ -75,7 +75,6 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
   const [syncSnap, walletSnap] = await Promise.all([db.doc("sync/lighter").get(), db.doc("wallet/main").get()]);
   const px = Object.fromEntries(SYMBOLS.map((s) => [s, data[s].closed[data[s].closed.length - 1]?.[4] ?? 0]));
   const eff = effectiveConfig(cfg, syncSnap.data() as LighterSyncDoc | undefined, walletSnap.data() as WalletDoc | undefined, px);
-  const params = { ...DEFAULT_PARAMS, reentry: cfg.reentry };
   const notifyRef = db.doc("meta/notify");
   const notified = ((await notifyRef.get()).data() ?? {}) as Record<string, string>;
   const official: string[] = [];
@@ -84,6 +83,7 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
 
   for (const symbol of SYMBOLS) {
     const { closed, open } = data[symbol];
+    const params = paramsDe(symbol, cfg.reentry);
     const states = runStrategy(closed, params);
     const s = states[states.length - 1];
     const capital = eff.capitalUsdt * (cfg.weights[symbol] ?? 0); // capital do nucleo

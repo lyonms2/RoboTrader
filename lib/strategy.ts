@@ -30,6 +30,14 @@ export const DEFAULT_PARAMS: Params = {
   reentryBandPct: 2,
 };
 
+// Ajuste por moeda (scripts/otimizaRobo.ts): escolhido so com o historico ate 07/2024 e conferido de 07/2024 em diante.
+// BTC segue a regra padrao (ficou em 1o de 300 combinacoes). ETH e SOL: iguais ou melhores nos dois periodos, com queda menor.
+export const PARAMS_MOEDA: Record<string, Partial<Params>> = {
+  ETHUSDT: { sma: 200, bufferPct: 1, hma: 100 },
+  SOLUSDT: { sma: 180, bufferPct: 1, hma: 70 },
+};
+export const paramsDe = (symbol: string, reentry: boolean): Params => ({ ...DEFAULT_PARAMS, ...(PARAMS_MOEDA[symbol] ?? {}), reentry });
+
 export type BarState = {
   t: number;
   close: number;

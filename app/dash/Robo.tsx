@@ -1,7 +1,7 @@
 "use client";
 import { Badge, Fold } from "../ui";
 import { performance } from "@/lib/performance";
-import { DEFAULT_PARAMS, decide } from "@/lib/strategy";
+import { decide, paramsDe } from "@/lib/strategy";
 import { health, referenceOf } from "@/lib/robotStats";
 import { type AppConfig, type LatestDoc, type TradeDoc } from "@/lib/types";
 import Chart from "../Chart";
@@ -51,7 +51,7 @@ export const refPx = (v: number) => v.toLocaleString("pt-BR", { minimumFractionD
 // Card de uma moeda do robo: sinal oficial, previa, regras de saida/entrada, grafico e resultados com a saude da estrategia
 export function AssetCard({ l, cfg, prices, study }: { l: LatestDoc; cfg: AppConfig; prices: Prices; study?: boolean }) {
   const s = l.state;
-  const params = { ...DEFAULT_PARAMS, reentry: cfg.reentry };
+  const params = paramsDe(l.symbol, cfg.reentry);
   const cur = currentPrice(l, prices);
   const pnl = openPnl(cfg, l.symbol, cur.price);
   const avg = cfg.avgPrice?.[l.symbol] ?? 0;
@@ -60,7 +60,7 @@ export function AssetCard({ l, cfg, prices, study }: { l: LatestDoc; cfg: AppCon
   const pos = cfg.positions[l.symbol] ?? 0;
   const d = decide(s, capital, pos, params);
   const tone = d.kind === "VENDER_TUDO" || d.kind === "VENDER_PARTE" ? "sell" : d.qty > 0 ? "buy" : "hold";
-  const buf = DEFAULT_PARAMS.bufferPct / 100;
+  const buf = params.bufferPct / 100;
   const ps = l.preview?.state;
   const pd = ps ? decide(ps, capital, pos, params) : null;
   const closeAt = s.t + 86_400_000; // o candle fecha 24 h depois de abrir (00:00 UTC = 21:00 de Brasilia)
@@ -127,7 +127,7 @@ export function AssetCard({ l, cfg, prices, study }: { l: LatestDoc; cfg: AppCon
 
       <Fold title="Gráfico">
         <Chart chart={l.chart} />
-        <p className="legend small"><i className="k-close" /> preço <i className="k-sma" /> SMA {DEFAULT_PARAMS.sma} <i className="k-hma" /> HMA {DEFAULT_PARAMS.hma} <i className="k-band" /> comprado</p>
+        <p className="legend small"><i className="k-close" /> preço <i className="k-sma" /> SMA {params.sma} <i className="k-hma" /> HMA {params.hma} <i className="k-band" /> comprado</p>
       </Fold>
 
       {stats && h && (
@@ -167,8 +167,8 @@ export function AssetCard({ l, cfg, prices, study }: { l: LatestDoc; cfg: AppCon
         <summary className="small">Detalhes e histórico de sinais ({l.events?.length ?? 0})</summary>
         <dl>
           <dt>Fechamento do candle</dt><dd>{fmtPx(s.close)}</dd>
-          <dt>SMA {DEFAULT_PARAMS.sma}</dt><dd>{fmtPx(sma)} ({fmt(((s.close / (sma || s.close)) - 1) * 100, 1)}%)</dd>
-          <dt>HMA {DEFAULT_PARAMS.hma}</dt><dd className={s.hmaDown ? "warn" : ""}>{s.hmaDown ? "caindo" : "subindo"}{s.turnDown ? " (virou hoje)" : ""}</dd>
+          <dt>SMA {params.sma}</dt><dd>{fmtPx(sma)} ({fmt(((s.close / (sma || s.close)) - 1) * 100, 1)}%)</dd>
+          <dt>HMA {params.hma}</dt><dd className={s.hmaDown ? "warn" : ""}>{s.hmaDown ? "caindo" : "subindo"}{s.turnDown ? " (virou hoje)" : ""}</dd>
           <dt>Volatilidade 30d</dt><dd>{fmt((s.vol ?? 0) * 100, 0)}% ao ano</dd>
           <dt>Exposição alvo</dt><dd>{fmt(s.expo * 100, 0)}% = {fmtQty(d.targetQty)} {coin}</dd>
           <dt>Fatia do robô</dt><dd>${fmt(capital)}</dd>

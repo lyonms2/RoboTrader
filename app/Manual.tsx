@@ -276,7 +276,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Em Carteira → Meus tokens, informe o preço médio para ver lucro e prejuízo.",
     ], tips: ["É só leitura: o site nunca pede frase secreta nem chave privada, e não movimenta nada."] },
     { title: "Robô: estudo da regra", robo: true, steps: [
-      "Em Mais → Cripto: robô, cada moeda aparece em relação à regra (SMA 150 + HMA 100), com o comportamento da regra no passado.",
+      "Em Mais → Cripto: robô, cada moeda aparece em relação à regra dela (média longa + HMA; o BTC usa 150 e 100, ETH e SOL têm valores ajustados), com o comportamento da regra no passado.",
       "É estudo educacional: não é recomendação de compra ou venda.",
     ] },
     { title: "Robô e tokens, Operações manuais", owner: true, steps: [

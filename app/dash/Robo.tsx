@@ -111,14 +111,14 @@ export function AssetCard({ l, cfg, prices, study }: { l: LatestDoc; cfg: AppCon
         <ul>
           {inMarket ? (
             <>
-              <li><span>Fechar abaixo da SMA 150 - 2%</span><b>{refPx(sma * (1 - buf))}</b><i className="muted small">{dist(sma * (1 - buf))}</i></li>
-              <li><span>HMA 100 virar para baixo</span><b className={s.hmaDown ? "warn" : "pos"}>{s.hmaDown ? "caindo" : "subindo"}</b><i /></li>
+              <li><span>Fechar abaixo da SMA {params.sma} - {fmt(params.bufferPct, 0)}%</span><b>{refPx(sma * (1 - buf))}</b><i className="muted small">{dist(sma * (1 - buf))}</i></li>
+              <li><span>HMA {params.hma} virar para baixo</span><b className={s.hmaDown ? "warn" : "pos"}>{s.hmaDown ? "caindo" : "subindo"}</b><i /></li>
               {s.stop !== null && <li><span>Fechar abaixo do stop da reentrada</span><b>{refPx(s.stop)}</b><i className="muted small">{dist(s.stop)}</i></li>}
             </>
           ) : (
             <>
-              <li><span>Fechar acima da SMA 150 + 2%</span><b>{refPx(sma * (1 + buf))}</b><i className="muted small">{dist(sma * (1 + buf))}</i></li>
-              <li><span>e a HMA 100 subindo</span><b className={s.hmaDown ? "warn" : "pos"}>{s.hmaDown ? "caindo" : "subindo"}</b><i /></li>
+              <li><span>Fechar acima da SMA {params.sma} + {fmt(params.bufferPct, 0)}%</span><b>{refPx(sma * (1 + buf))}</b><i className="muted small">{dist(sma * (1 + buf))}</i></li>
+              <li><span>e a HMA {params.hma} subindo</span><b className={s.hmaDown ? "warn" : "pos"}>{s.hmaDown ? "caindo" : "subindo"}</b><i /></li>
               {cfg.reentry && <li><span>ou repique na SMA (meia posição)</span><b>{refPx(sma)}</b><i className="muted small">{dist(sma)}</i></li>}
             </>
           )}

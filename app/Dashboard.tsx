@@ -424,7 +424,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
         </>}
         {tab === "sinais" && canRobo && (
           <>
-            {member && <p className="banner">Estudo educacional: mostra como a regra do robô (SMA 150 + HMA 100) se comportou e onde está cada moeda em relação a ela.
+            {member && <p className="banner">Estudo educacional: mostra como a regra do robô (média longa + HMA, com valores próprios para cada moeda) se comportou e onde está cada moeda em relação a ela.
               Não é recomendação de compra ou venda.</p>}
             {!latest.length && <p className="muted">Nenhum sinal ainda. Em Cripto, clique em &quot;Atualizar&quot;.</p>}
             <div className="grid">

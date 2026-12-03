@@ -8,6 +8,7 @@ export type RobotStats = {
   since: number; // primeiro dia com sinal valido
   years: number;
   totalRet: number; cagr: number; mdd: number; curDD: number; daysUnderwater: number;
+  uwMax: number; // maior tempo sem novo pico (dias)
   bhRet: number; bhMdd: number; // comprar e segurar no mesmo periodo
   last12: { strat: number; bh: number } | null;
   trades: TradeResult[]; // mais recentes primeiro (o primeiro pode estar aberto)
@@ -72,7 +73,7 @@ export function robotStats(k: Kline[], states: BarState[]): RobotStats | null {
   const j = k.length - 365;
   return {
     since: k[first][0], years,
-    totalRet: eq - 1, cagr: eq ** (1 / years) - 1, mdd, curDD: eq / peak - 1, daysUnderwater: uw,
+    totalRet: eq - 1, cagr: eq ** (1 / years) - 1, mdd, curDD: eq / peak - 1, daysUnderwater: uw, uwMax: longest,
     bhRet: k[k.length - 1][4] / k[first][4] - 1, bhMdd,
     last12: n > 366 ? { strat: curve[n - 1] / curve[n - 366] - 1, bh: k[k.length - 1][4] / k[j][4] - 1 } : null,
     trades: [...trades].reverse().slice(0, 12),
@@ -89,10 +90,11 @@ export type Reference = { mdd: number; win: number; avgLoss: number; streak: num
 const REF: Record<string, { off: Reference; on: Reference }> = {
   BTCUSDT: { off: { mdd: -0.34, win: 0.56, avgLoss: -0.065, streak: 2, underwater: 497, cagr: 0.55 },
     on: { mdd: -0.39, win: 0.40, avgLoss: -0.043, streak: 4, underwater: 497, cagr: 0.57 } },
-  ETHUSDT: { off: { mdd: -0.41, win: 0.48, avgLoss: -0.068, streak: 3, underwater: 839, cagr: 0.42 },
-    on: { mdd: -0.47, win: 0.35, avgLoss: -0.051, streak: 4, underwater: 840, cagr: 0.37 } },
-  SOLUSDT: { off: { mdd: -0.55, win: 0.45, avgLoss: -0.084, streak: 3, underwater: 733, cagr: 1.29 },
-    on: { mdd: -0.59, win: 0.26, avgLoss: -0.036, streak: 7, underwater: 733, cagr: 1.31 } },
+  // ETH e SOL com os parametros por moeda (PARAMS_MOEDA em strategy.ts), recalculados por scripts/referenciasRobo.ts
+  ETHUSDT: { off: { mdd: -0.33, win: 0.57, avgLoss: -0.054, streak: 2, underwater: 520, cagr: 0.59 },
+    on: { mdd: -0.44, win: 0.47, avgLoss: -0.043, streak: 2, underwater: 511, cagr: 0.54 } },
+  SOLUSDT: { off: { mdd: -0.41, win: 0.42, avgLoss: -0.036, streak: 7, underwater: 722, cagr: 1.95 },
+    on: { mdd: -0.48, win: 0.33, avgLoss: -0.027, streak: 11, underwater: 727, cagr: 1.87 } },
 };
 export const referenceOf = (symbol: string, reentry: boolean) => REF[symbol]?.[reentry ? "on" : "off"] ?? null;
 

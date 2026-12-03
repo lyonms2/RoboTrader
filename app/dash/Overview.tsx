@@ -4,7 +4,7 @@ import { ArrowDownLeft, Bitcoin, Bot, CalendarClock, CheckCircle2, ChevronRight,
 import { allocOf } from "@/lib/positions";
 import { allocationBlocks, walletNotices } from "@/lib/allocation";
 import { walletAddresses, walletKey } from "@/lib/addresses";
-import { DEFAULT_PARAMS, decide } from "@/lib/strategy";
+import { decide, paramsDe } from "@/lib/strategy";
 import { SYMBOLS, type AppConfig, type LatestDoc, type FichaDoc, type LighterSyncDoc, type WalletDoc } from "@/lib/types";
 import { HomeHero, MoneyMix, NetWorthBlock, NextPayments } from "../OverviewBlocks";
 import { Button, Card, EmptyState, List, ListRow, Section, Stat, Stats } from "../ui";
@@ -27,7 +27,6 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
   cfg: AppConfig; latest: LatestDoc[]; prices: Prices; wallet: WalletDoc | null; fichas: FichaDoc | null;
   sync: LighterSyncDoc | null; onTab: (t: TabId) => void; money: Money; onFin: (s: FinSub | "loans" | "recv", open?: string, anchor?: string) => void; onLaunch?: () => void;
 }) {
-  const params = { ...DEFAULT_PARAMS, reentry: cfg.reentry };
   const showCrypto = useShowCrypto();
   const [fx, setFx] = useState<string | null>(null); // fechamento do mes aberto
   const [visto, setVisto] = useState(false);
@@ -58,7 +57,7 @@ export function Overview({ member, askCrypto, cfg, latest, prices, wallet, ficha
   const sigs: { coin: string; sell: boolean; usd: number }[] = [];
   for (const l of member ? [] : [...latest].sort((a, b) => SYMBOLS.indexOf(a.symbol) - SYMBOLS.indexOf(b.symbol))) {
     const capital = cfg.capitalUsdt * (cfg.weights[l.symbol] ?? 0);
-    const d = decide(l.state, capital, cfg.positions[l.symbol] ?? 0, params);
+    const d = decide(l.state, capital, cfg.positions[l.symbol] ?? 0, paramsDe(l.symbol, cfg.reentry));
     if (d.qty > 0) sigs.push({ coin: l.symbol.replace("USDT", ""), sell: d.kind === "VENDER_TUDO" || d.kind === "VENDER_PARTE", usd: d.qty * l.state.close });
   }
   if (sigs.length) {

@@ -4,6 +4,7 @@ import type { BaseCvm } from "@/lib/empresas";
 import { DEFAULT_CONFIG, type FinanceDoc } from "@/lib/types";
 import { EMPTY_SETUP, addMonths, monthOf, todayBR, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import type { Demo } from "../Dashboard";
+import { demoRobo } from "./robo";
 
 // kind: normal; apertado (atrasos e sobra negativa); novo (quase sem dados)
 export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo" = "normal"): Demo {
@@ -100,8 +101,11 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     ...(papelDemo ? papeis : []),
     { id: "b1", kind: "bem" as const, name: "Carro", value: 38000, bemType: "veiculo" as const },
   ] };
+  // robo de exemplo (sinais calculados pela regra sobre precos inventados), com posicoes para o painel do dono
+  const cfgRobo = { ...cfg, capitalUsdt: 3000, positions: { BTCUSDT: 0.02, ETHUSDT: 0, SOLUSDT: 6 }, avgPrice: { BTCUSDT: 31000, SOLUSDT: 38 } };
+  const robo = kind === "novo" ? { latest: [], trades: [], fichas: null } : demoRobo(cfgRobo);
   return {
-    cfg, latest: [], trades: [], wallet: null, walletHistory: [], fichas: null, months, setup, finance,
+    cfg: kind === "novo" ? cfg : cfgRobo, latest: robo.latest, trades: robo.trades.map((x, i) => ({ ...x, id: `d${i}` })), wallet: null, walletHistory: [], fichas: robo.fichas, months, setup, finance,
     ...(member ? { member: true, until: Date.now() + 4 * 86_400_000 } : {}),
   };
 }

@@ -18,9 +18,14 @@ const USES = [
 // Fichas dos tokens (fora do grafico): oferta, avaliacao e receita, com alertas de risco
 export default function FichasCard({ fichas }: { fichas: FichaDoc | null }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [soMeus, setSoMeus] = useState(false);
 
-  const rows = fichas?.items ?? [];
   const warnCount = (f: TokenFicha) => f.alerts.filter((a) => a.level === "warn").length;
+  // os que voce tem primeiro (maior valor antes), depois os com mais alertas de atencao, depois pelo ranking
+  const todos = [...(fichas?.items ?? [])].sort((a, b) =>
+    Number(b.held >= 1) - Number(a.held >= 1) || b.held - a.held || warnCount(b) - warnCount(a) || (a.rank ?? 9999) - (b.rank ?? 9999));
+  const meus = todos.filter((f) => f.held >= 1).length;
+  const rows = soMeus ? todos.filter((f) => f.held >= 1) : todos;
   return (
     <section className="card">
       <div className="card-head">
@@ -31,6 +36,11 @@ export default function FichasCard({ fichas }: { fichas: FichaDoc | null }) {
         <p className="muted">Ainda não montadas. Clique em &quot;Atualizar&quot; (no alto desta página).</p>
       ) : (
         <>
+          {meus > 0 && (
+            <label className="fichas-filtro small">
+              <input type="checkbox" checked={soMeus} onChange={(e) => setSoMeus(e.target.checked)} /> Só os que tenho ({meus})
+            </label>
+          )}
           <div className="table-scroll">
             <table className="fichas stack">
               <thead>
@@ -46,7 +56,7 @@ export default function FichasCard({ fichas }: { fichas: FichaDoc | null }) {
                     <tr className="clickable" onClick={() => setOpen(open === f.id ? null : f.id)}>
                       <td>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={f.image} alt="" width={16} height={16} className="coin" />
+                        {f.image ? <img src={f.image} alt="" width={16} height={16} className="coin" /> : null}
                         <b>{f.symbol}</b> <span className="muted small">#{f.rank ?? "-"}</span>
                       </td>
                       <td data-label="Situação"><div className="cell">
@@ -93,6 +103,18 @@ export default function FichasCard({ fichas }: { fichas: FichaDoc | null }) {
           </div>
           {fichas.missing.length > 0 && <p className="muted small">Não encontrados na CoinGecko: {fichas.missing.join(", ")}.</p>}
           {fichas.errors.map((e) => <p key={e} className="error small">{e}</p>)}
+          <details className="fichas-ajuda small">
+            <summary>Como ler as colunas</summary>
+            <dl>
+              <dt>Valor de mercado</dt><dd>preço × moedas em circulação: o tamanho do token hoje.</dd>
+              <dt>FDV / mercado</dt><dd>valor se todas as moedas já existissem, dividido pelo valor de mercado. Acima de 2x (em amarelo), ainda há muita moeda para entrar no mercado, o que costuma pesar no preço.</dd>
+              <dt>Circulando</dt><dd>quanto da oferta máxima já está em circulação. Baixo = mais moedas por vir.</dd>
+              <dt>Receita 30 dias</dt><dd>quanto o protocolo arrecadou no mês (nas redes, as taxas pagas pelos usuários).</dd>
+              <dt>Preço / receita</dt><dd>valor de mercado dividido pela receita de um ano. Quanto menor, mais barato em relação ao que o protocolo fatura.</dd>
+              <dt>30 dias</dt><dd>variação do preço no último mês.</dd>
+              <dt>Alertas</dt><dd>riscos encontrados na ficha (atenção) e informações (info). Clique na linha para ver.</dd>
+            </dl>
+          </details>
           <Note>
             Situação: BTC, ETH e SOL seguem o robô; os outros tokens, o rompimento 55/20 (entra ao fechar na máxima de 55 dias com o
             BTC em alta, sai ao fechar na mínima de 20 dias). &quot;Com metade&quot; quando há alerta de entrada; &quot;Reduzir&quot; quando você

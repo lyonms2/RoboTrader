@@ -64,14 +64,20 @@ export function performance(cfg: AppConfig, latest: LatestDoc[], trades: TradeDo
   const lastClose = (s: string) => series[s]?.close[series[s].close.length - 1];
   const nowPx = (s: string) => live[s] ?? lastClose(s);
   let strat = 0;
+  // o mesmo resultado separado por moeda (real e estrategia), para ver onde esta a diferenca
+  const porMoeda: { symbol: string; real: number; strat: number; capital: number }[] = [];
   for (const s of symbols) {
     const c = series[s];
     const cap = cfg.capitalUsdt * (cfg.weights[s] ?? 0);
     const e = eq[s] ?? cap;
     const lc = lastClose(s)!;
-    strat += e * (1 + (c.expo![c.expo!.length - 1] ?? 0) * ((nowPx(s) ?? lc) / lc - 1)) - cap;
+    const st = e * (1 + (c.expo![c.expo!.length - 1] ?? 0) * ((nowPx(s) ?? lc) / lc - 1)) - cap;
+    strat += st;
+    const b = books[s];
+    const p = nowPx(s);
+    porMoeda.push({ symbol: s, strat: st, capital: cap, real: b ? b.realized + (b.pos > 0 && p ? b.pos * (p - b.avg) : 0) : 0 });
   }
   points.push({ t: Date.now(), real: realAt(nowPx), strat });
   const capital = symbols.reduce((sum, s) => sum + cfg.capitalUsdt * (cfg.weights[s] ?? 0), 0);
-  return { points, start: ref[s0], capital, clipped: ref[0] + DAY_MS > start };
+  return { points, start: ref[s0], capital, clipped: ref[0] + DAY_MS > start, porMoeda };
 }

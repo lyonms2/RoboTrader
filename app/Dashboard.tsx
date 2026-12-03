@@ -25,7 +25,7 @@ import { ShowCrypto } from "./cryptoPref";
 import { CRYPTO_TABS, Modal, TabId, ago, fmt, priceOf } from "./dash/util";
 import { Overview } from "./dash/Overview";
 import type { Money } from "./planoData";
-import { AssetCard, Performance } from "./dash/Robo";
+import { AssetCard, Performance, RoboResumo } from "./dash/Robo";
 import { TradeForm, TradesTable } from "./dash/Trades";
 import { ConfigForm, MemberConfigForm } from "./dash/ConfigForms";
 import { MembersAdmin, MyAccount } from "./dash/Members";
@@ -427,6 +427,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
             {member && <p className="banner">Estudo educacional: mostra como a regra do robô (média longa + HMA, com valores próprios para cada moeda) se comportou e onde está cada moeda em relação a ela.
               Não é recomendação de compra ou venda.</p>}
             {!latest.length && <p className="muted">Nenhum sinal ainda. Em Cripto, clique em &quot;Atualizar&quot;.</p>}
+            <RoboResumo latest={latest} cfg={eff} prices={prices} study={member} />
             <div className="grid">
               {[...latest].sort((a, b) => SYMBOLS.indexOf(a.symbol) - SYMBOLS.indexOf(b.symbol)).map((l) => (
                 <AssetCard key={l.symbol} l={l} cfg={eff} prices={prices} study={member} />

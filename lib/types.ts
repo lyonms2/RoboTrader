@@ -78,7 +78,9 @@ export type LatestDoc = {
   chart: { t: number[]; close: number[]; sma: (number | null)[]; hma: (number | null)[]; on: boolean[]; expo?: number[] };
   // Candle de hoje (ainda aberto) como se fechasse agora: so um alerta, o sinal vale no fechamento
   preview?: { state: BarState; decision: Decision } | null;
-  curva?: { t: number[]; s: number[]; h: number[] } | null; // estrategia e comprar-e-segurar, de 7 em 7 dias, desde o primeiro sinal valido
+  curva?: { t: number[]; s: number[]; h: number[]; v?: number[] } | null;
+  // modo de teste: venda nas quedas (so o dono ve; nao avisa ninguem). expo = exposicao dos dias do grafico (0 ou negativa)
+  venda?: { expo: number[]; hoje: number; desde: { ret: number; dias: number; vendido: number } } | null; // estrategia e comprar-e-segurar, de 7 em 7 dias, desde o primeiro sinal valido
   updatedAt: number;
 };
 

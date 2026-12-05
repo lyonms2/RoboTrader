@@ -429,7 +429,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
               Não é recomendação de compra ou venda.</p>}
             {!latest.length && <p className="muted">Nenhum sinal ainda. Em Cripto, clique em &quot;Atualizar&quot;.</p>}
             <RoboResumo latest={latest} cfg={eff} prices={prices} study={member} />
-            <CarteiraRobo latest={latest} cfg={eff} />
+            <CarteiraRobo latest={latest} cfg={eff} teste={!member} />
             <div className="grid">
               {[...latest].sort((a, b) => SYMBOLS.indexOf(a.symbol) - SYMBOLS.indexOf(b.symbol)).map((l) => (
                 <AssetCard key={l.symbol} l={l} cfg={eff} prices={prices} study={member} />

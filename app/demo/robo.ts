@@ -1,6 +1,7 @@
 // Robo de exemplo para a demonstracao (so em desenvolvimento): precos inventados, mas os sinais, o grafico e os
 // resultados saem da regra de verdade (runStrategy / robotStats), do mesmo jeito que o job grava em latest/{moeda}.
 import { curvaMoeda } from "@/lib/carteiraRobo";
+import { vendaDesde, vendaExpo } from "@/lib/venda";
 import { robotStats } from "@/lib/robotStats";
 import { decide, paramsDe, runStrategy, signalChanges, signalEvents, type Kline } from "@/lib/strategy";
 import type { AppConfig, FichaDoc, LatestDoc, TradeDoc } from "@/lib/types";
@@ -47,12 +48,14 @@ export function demoRobo(cfg: AppConfig): { latest: LatestDoc[]; trades: TradeDo
       trades.push({ symbol, side: e.kind === "entrada" ? "compra" : "venda", qty: +(capital / e.price).toFixed(4), price: e.price * (1 + (e.kind === "entrada" ? 0.012 : -0.008) * atraso), t: e.t + (1 + atraso) * DAY_MS + 3600_000 });
     });
     const tail = states.slice(-CHART_DAYS);
+    const venda = vendaExpo(closed, symbol);
     const doc: LatestDoc = {
       symbol, state: s, decision: decide(s, capital, pos, params), changes: signalChanges(states), events,
       stats: robotStats(closed, states),
       chart: { t: tail.map((x) => x.t), close: tail.map((x) => x.close), sma: tail.map((x) => x.sma), hma: tail.map((x) => x.hma), on: tail.map((x) => x.expo > 0), expo: tail.map((x) => x.expo) },
       preview: { state: ps, decision: decide(ps, capital, pos, params) },
-      curva: curvaMoeda(closed, states),
+      curva: curvaMoeda(closed, states, 7, venda),
+      venda: { expo: venda.slice(-CHART_DAYS), hoje: venda[venda.length - 1] ?? 0, desde: vendaDesde(closed, venda, hoje - 60 * DAY_MS) },
       updatedAt: Date.now(),
     };
     return doc;

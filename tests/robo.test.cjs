@@ -33,5 +33,22 @@ eq('operacao sem sinal', tipo(T + 60 * DIA).tipo, 'sem_sinal');
 eq('mais recente primeiro', dv[0].t, T + 60 * DIA);
 eq('sinal de ontem ainda nao conta', DV.desviosDoSinal([{ t: T, kind: 'entrada', price: 1, reason: '', ret: null }], [], T, T + DIA + 3600000).length, 0);
 
+
+// ---- curva da carteira
+const CR = require(D + '/carteiraRobo.js');
+const k = Array.from({ length: 400 }, (_, i) => [i * DIA, 0, 0, 0, 100 * (1 + Math.sin(i / 25) * 0.3 + i / 400)]);
+const st = S.runStrategy(k, S.DEFAULT_PARAMS);
+const cm = CR.curvaMoeda(k, st);
+const ST = require(D + '/robotStats.js').robotStats(k, st);
+eq('curva bate com o backtest', Math.abs(cm.s[cm.s.length - 1] - 1 - ST.totalRet) < 1e-4 && Math.abs(cm.h[cm.h.length - 1] - 1 - ST.bhRet) < 1e-4, true);
+eq('de 7 em 7 dias no calendario e o ultimo', [cm.t.slice(1, -1).every((t) => (t / DIA) % 7 === 0), cm.t[cm.t.length - 1]], [true, 399 * DIA]);
+const um = { t: [0, 7, 14], s: [1, 1.1, 1.21], h: [1, 0.9, 1.0] }, dois = { t: [7, 14, 21, 28], s: [1, 1, 1.5, 1.5], h: [1, 2, 2, 2] }, tres = { t: [0, 7, 14, 21], s: [1, 1, 1, 1], h: [1, 1, 1, 1] };
+const cc = CR.curvaCarteira([{ symbol: 'A', curva: tres }, { symbol: 'B', curva: dois }], { A: 0.5, B: 0.5 });
+eq('so os dias em comum', cc && cc.t, [7, 14, 21]);
+eq('dias demais de diferenca: sem curva', CR.curvaCarteira([{ symbol: 'A', curva: um }, { symbol: 'B', curva: dois }], { A: 0.5, B: 0.5 }), null);
+const c1 = CR.curvaCarteira([{ symbol: 'A', curva: um }, { symbol: 'B', curva: um }], { A: 0.6, B: 0.4 });
+eq('pesos', [Math.round(c1.s[2] * 1e6) / 1e6, Math.round(c1.estr.mdd * 1e6) / 1e6, Math.round(c1.seg.mdd * 1e6) / 1e6], [1.21, 0, -0.1]);
+eq('sem curva', CR.curvaCarteira([{ symbol: 'A', curva: null }], { A: 1 }), null);
+eq('peso zero fica fora', CR.curvaCarteira([{ symbol: 'A', curva: um }, { symbol: 'B', curva: dois }], { A: 1, B: 0 }).moedas, ['A']);
 console.log(`robo: ${ok} certos, ${bad} falhas`);
 if (bad) process.exit(1);

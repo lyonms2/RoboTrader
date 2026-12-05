@@ -1,6 +1,7 @@
 import { adminDb } from "./firebaseAdmin";
 import { fetchDaily } from "./market";
 import { decide, paramsDe, runStrategy, signalChanges, signalEvents } from "./strategy";
+import { curvaMoeda } from "./carteiraRobo";
 import { DEFAULT_CONFIG, SYMBOLS, type AppConfig, type LatestDoc, type LighterSyncDoc, type WalletDoc } from "./types";
 import { syncLighter } from "./lighter";
 import { effectiveConfig } from "./positions";
@@ -109,6 +110,7 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
         expo: tail.map((x) => x.expo),
       },
       preview: ps && pDecision ? { state: ps, decision: pDecision } : null,
+      curva: curvaMoeda(closed, states),
       updatedAt: now,
     };
     const day = dayOf(s.t);

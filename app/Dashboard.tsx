@@ -26,6 +26,7 @@ import { CRYPTO_TABS, Modal, TabId, ago, fmt, priceOf } from "./dash/util";
 import { Overview } from "./dash/Overview";
 import type { Money } from "./planoData";
 import { AssetCard, Performance, RoboResumo } from "./dash/Robo";
+import CarteiraRobo from "./dash/CarteiraRobo";
 import { TradeForm, TradesTable } from "./dash/Trades";
 import { ConfigForm, MemberConfigForm } from "./dash/ConfigForms";
 import { MembersAdmin, MyAccount } from "./dash/Members";
@@ -428,6 +429,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
               Não é recomendação de compra ou venda.</p>}
             {!latest.length && <p className="muted">Nenhum sinal ainda. Em Cripto, clique em &quot;Atualizar&quot;.</p>}
             <RoboResumo latest={latest} cfg={eff} prices={prices} study={member} />
+            <CarteiraRobo latest={latest} cfg={eff} />
             <div className="grid">
               {[...latest].sort((a, b) => SYMBOLS.indexOf(a.symbol) - SYMBOLS.indexOf(b.symbol)).map((l) => (
                 <AssetCard key={l.symbol} l={l} cfg={eff} prices={prices} study={member} />

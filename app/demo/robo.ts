@@ -1,5 +1,6 @@
 // Robo de exemplo para a demonstracao (so em desenvolvimento): precos inventados, mas os sinais, o grafico e os
 // resultados saem da regra de verdade (runStrategy / robotStats), do mesmo jeito que o job grava em latest/{moeda}.
+import { curvaMoeda } from "@/lib/carteiraRobo";
 import { robotStats } from "@/lib/robotStats";
 import { decide, paramsDe, runStrategy, signalChanges, signalEvents, type Kline } from "@/lib/strategy";
 import type { AppConfig, FichaDoc, LatestDoc, TradeDoc } from "@/lib/types";
@@ -51,6 +52,7 @@ export function demoRobo(cfg: AppConfig): { latest: LatestDoc[]; trades: TradeDo
       stats: robotStats(closed, states),
       chart: { t: tail.map((x) => x.t), close: tail.map((x) => x.close), sma: tail.map((x) => x.sma), hma: tail.map((x) => x.hma), on: tail.map((x) => x.expo > 0), expo: tail.map((x) => x.expo) },
       preview: { state: ps, decision: decide(ps, capital, pos, params) },
+      curva: curvaMoeda(closed, states),
       updatedAt: Date.now(),
     };
     return doc;

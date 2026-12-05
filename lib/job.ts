@@ -2,6 +2,7 @@ import { adminDb } from "./firebaseAdmin";
 import { fetchDaily } from "./market";
 import { decide, paramsDe, runStrategy, signalChanges, signalEvents } from "./strategy";
 import { curvaMoeda } from "./carteiraRobo";
+import { vendaDesde, vendaExpo } from "./venda";
 import { DEFAULT_CONFIG, SYMBOLS, type AppConfig, type LatestDoc, type LighterSyncDoc, type WalletDoc } from "./types";
 import { syncLighter } from "./lighter";
 import { effectiveConfig } from "./positions";
@@ -94,6 +95,7 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
     const ps = pStates ? pStates[pStates.length - 1] : null;
     const pDecision = ps ? decide(ps, capital, pos, params) : null;
     const tail = states.slice(-CHART_DAYS);
+    const venda = vendaExpo(closed, symbol); // modo de teste
     const doc: LatestDoc = {
       symbol,
       state: s,
@@ -110,7 +112,8 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
         expo: tail.map((x) => x.expo),
       },
       preview: ps && pDecision ? { state: ps, decision: pDecision } : null,
-      curva: curvaMoeda(closed, states),
+      curva: curvaMoeda(closed, states, 7, venda),
+      venda: { expo: venda.slice(-CHART_DAYS), hoje: venda[venda.length - 1] ?? 0, desde: vendaDesde(closed, venda) },
       updatedAt: now,
     };
     const day = dayOf(s.t);

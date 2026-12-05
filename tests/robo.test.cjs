@@ -50,5 +50,20 @@ const c1 = CR.curvaCarteira([{ symbol: 'A', curva: um }, { symbol: 'B', curva: u
 eq('pesos', [Math.round(c1.s[2] * 1e6) / 1e6, Math.round(c1.estr.mdd * 1e6) / 1e6, Math.round(c1.seg.mdd * 1e6) / 1e6], [1.21, 0, -0.1]);
 eq('sem curva', CR.curvaCarteira([{ symbol: 'A', curva: null }], { A: 1 }), null);
 eq('peso zero fica fora', CR.curvaCarteira([{ symbol: 'A', curva: um }, { symbol: 'B', curva: dois }], { A: 1, B: 0 }).moedas, ['A']);
+
+// ---- venda nas quedas (modo de teste)
+const V = require(D + '/venda.js');
+const cai = Array.from({ length: 500 }, (_, i) => [i * DIA, 0, 0, 0, 100 * Math.exp(-i / 300) * (1 + Math.sin(i / 9) * 0.01)]);
+const sobe = Array.from({ length: 500 }, (_, i) => [i * DIA, 0, 0, 0, 100 * Math.exp(i / 300) * (1 + Math.sin(i / 9) * 0.01)]);
+const vc = V.vendaExpo(cai, 'BTCUSDT'), vs = V.vendaExpo(sobe, 'BTCUSDT');
+eq('em queda fica vendido, ate meia mao', [vc.slice(-50).some((x) => x < 0), Math.min(...vc) >= -0.5, vc.every((x) => x <= 0)], [true, true, true]);
+eq('em alta nunca vende', vs.every((x) => x === 0), true);
+eq('sem regra para a moeda', V.vendaExpo(cai, 'XYZUSDT').every((x) => x === 0), true);
+eq('resultado desde: ganha na queda', V.vendaDesde(cai, vc, 300 * DIA).ret > 0, true);
+eq('resultado desde: comeca no dia', V.vendaDesde(cai, vc, 499 * DIA).dias, 1);
+const cv = CR.curvaMoeda(cai, S.runStrategy(cai, S.DEFAULT_PARAMS), 7, vc);
+eq('curva com venda sobe na queda', cv.v[cv.v.length - 1] > cv.s[cv.s.length - 1], true);
+const ca = CR.curvaCarteira([{ symbol: 'A', curva: cv }, { symbol: 'B', curva: CR.curvaMoeda(cai, S.runStrategy(cai, S.DEFAULT_PARAMS)) }], { A: .5, B: .5 });
+eq('carteira sem venda numa moeda: sem a linha de teste', ca.v === undefined, true);
 console.log(`robo: ${ok} certos, ${bad} falhas`);
 if (bad) process.exit(1);

@@ -5,6 +5,7 @@ import { performance } from "@/lib/performance";
 import { desviosDoSinal, type Desvio } from "@/lib/desvios";
 import { decide, PARAMS_MOEDA, paramsDe } from "@/lib/strategy";
 import { health, referenceOf } from "@/lib/robotStats";
+import { REGRA_VENDA, TESTE_VENDA_DESDE } from "@/lib/venda";
 import { SYMBOLS, type AppConfig, type LatestDoc, type TradeDoc } from "@/lib/types";
 import Chart from "../Chart";
 import PerfChart from "../PerfChart";
@@ -236,6 +237,15 @@ export function AssetCard({ l, cfg, prices, study }: { l: LatestDoc; cfg: AppCon
         <div className="pos-row">
           <span>Sua posição: <b>{fmtQty(pos)} {coin}</b> (~${fmt(pos * cur.price)})</span>
           <span className={pnlClass(pnl.usdt)}>{avg > 0 ? `${signed(pnl.usdt)} (${signed(pnl.pct, 1)}%)` : <span className="muted">sem preço médio</span>}</span>
+        </div>
+      )}
+
+      {!study && l.venda && REGRA_VENDA[l.symbol] && (
+        <div className="venda-teste">
+          <span className="signal-tag">Modo de teste: venda nas quedas (não é sinal, ninguém é avisado)</span>
+          <b>{l.venda.hoje < 0 ? `Pela regra de teste, estaria vendido ${fmt(-l.venda.hoje * 100, 0)}%` : "Pela regra de teste, sem venda"}</b>
+          <span className="small muted">Vende abaixo da SMA {REGRA_VENDA[l.symbol].sma} − {REGRA_VENDA[l.symbol].folga}% com a HMA {REGRA_VENDA[l.symbol].hma} caindo e a SMA 200 em queda · meia mão.
+            Desde {new Date(TESTE_VENDA_DESDE).toLocaleDateString("pt-BR", { timeZone: "UTC" })}: {l.venda.desde.dias ? `${pctFmt(l.venda.desde.ret)} em ${l.venda.desde.dias} ${l.venda.desde.dias === 1 ? "dia" : "dias"} (vendido em ${l.venda.desde.vendido})` : "começa no próximo fechamento"}.</span>
         </div>
       )}
 

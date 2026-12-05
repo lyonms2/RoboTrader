@@ -2,8 +2,17 @@
 
 Painel web que calcula todo dia o sinal da estratégia diária, a mesma do `btc_swing_sma_vol.pine` e do `robo_sinais.py`:
 
-- **Compra:** o fechamento diário fica acima de SMA 150 × (1 + 2%) e a HMA 100 está subindo.
-- **Saída:** o fechamento fica abaixo de SMA 150 × (1 − 2%) **ou** a HMA 100 vira para baixo.
+- **Compra:** o fechamento diário fica acima de SMA × (1 + folga) e a HMA está subindo.
+- **Saída:** o fechamento fica abaixo de SMA × (1 − folga) **ou** a HMA vira para baixo.
+- **Valores de cada moeda** (desde 03/12/2026, `PARAMS_MOEDA` em `lib/strategy.ts`):
+
+  | Moeda | SMA | Folga | HMA |
+  |---|---|---|---|
+  | BTC | 150 | 2% | 100 |
+  | ETH | 200 | 1% | 100 |
+  | SOL | 180 | 1% | 70 |
+
+  Até 02/12/2026 as três usavam 150 / 2% / 100. Como ETH e SOL foram escolhidas, e o backtest refeito, estão em [`docs/backtest-robo.md`](docs/backtest-robo.md).
 - **Tamanho:** 1x × min(1, 80% ÷ volatilidade de 30 dias). Só rebalanceia se a diferença passar de 25%.
 
 **Não opera nada.** Ele não tem chave de corretora, só mostra o que fazer, e você executa manualmente.

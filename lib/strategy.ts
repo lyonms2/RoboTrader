@@ -1,6 +1,6 @@
 // Estrategia diaria (mesma logica do btc_swing_sma_vol.pine e do robo_sinais.py). So gera sinais.
-//   Compra  : fechamento acima de SMA150 * (1 + 2%) e HMA 100 subindo
-//   Saida   : fechamento abaixo de SMA150 * (1 - 2%) OU a HMA 100 vira para baixo
+//   Compra  : fechamento acima de SMA * (1 + folga) e HMA subindo (padrao 150 / 2% / 100; ETH e SOL em PARAMS_MOEDA)
+//   Saida   : fechamento abaixo de SMA * (1 - folga) OU a HMA vira para baixo
 //   Tamanho : alavancagem max * min(1, alvo de vol / vol 30d)
 //   Rebalanco so se a quantidade alvo diferir mais de 25% da posicao atual
 

@@ -49,7 +49,7 @@ def vol(x, n):
 
 CACHE = {}
 def expo(k, s_n, buf, h_n, reentry=False, band=2, vt=80, vw=30):
-    key = (id(k), s_n, buf, h_n, reentry)
+    key = (id(k), s_n, buf, h_n, reentry, band, vt, vw)
     if key in CACHE: return CACHE[key]
     c = [r[4] for r in k]; lo = [r[3] for r in k]
     m, h, v = sma(c, s_n), hma(c, h_n), vol(c, vw)

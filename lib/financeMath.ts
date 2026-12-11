@@ -68,7 +68,16 @@ export function impliedCdiPct(f: FinanceDoc, a: { d: string; v: number }, b: { d
 }
 
 // flows = depositos (+) e resgates (-) lancados em Entradas e saidas e ligados a este investimento
-export type Flow = { d: string; v: number };
+export type Flow = { d: string; v: number; id?: string };
+// Movimento ligado que ainda nao esta dentro do saldo informado: depois do dia do saldo, ou no mesmo dia e fora da lista do que ja estava dentro
+export const novoNoSaldo = (item: FinItem, x: Flow, dia: string) => x.d > dia || (x.d === dia && !!item.incl && !!x.id && !item.incl.includes(x.id));
+// Ao gravar um saldo novo (conferencia ou cadastro): o que ja esta dentro dele e quanto e dinheiro seu (sem rendimento)
+export function fotoDoSaldo(item: FinItem, flows: Flow[], at = Date.now()) {
+  const dia = dayBR(at), antigo = item.balanceAt ?? at;
+  const novos = flows.filter((x) => novoNoSaldo(item, x, dayBR(antigo)) && x.d <= dia);
+  const base = item.aplicado ?? item.balance ?? 0;
+  return { incl: flows.filter((x) => x.d <= dia && x.id).map((x) => x.id!), aplicado: Math.round((base + novos.reduce((s, x) => s + x.v, 0)) * 100) / 100 };
+}
 export function financeRow(item: FinItem, f: FinanceDoc | null, flows: Flow[] = []): FinRow {
   const base: FinRow = {
     item, group: item.reserva ? "reserva" : "outro", kindLabel: "", value: null, cost: null, price: null, change: null,
@@ -84,7 +93,7 @@ export function financeRow(item: FinItem, f: FinanceDoc | null, flows: Flow[] = 
     const tier = p2 ? ` + ${brlS(p2.v)} a ${(p2.pct * 100).toLocaleString("pt-BR")}%` : "";
     const at = item.balanceAt ?? Date.now();
     // Depositos/resgates depois da data do saldo: cada um rende CDI a partir do proprio dia
-    const fl = flows.filter((x) => x.d > dayBR(at));
+    const fl = flows.filter((x) => novoNoSaldo(item, x, dayBR(at)));
     const net = fl.reduce((s, x) => s + x.v, 0);
     const moved = fl.length ? ` + ${fl.length} ${fl.length > 1 ? "movimentos" : "movimento"} (${net >= 0 ? "+" : "-"}R$\u00a0${Math.abs(net).toLocaleString("pt-BR", { maximumFractionDigits: 2 })})` : "";
     // Movimentos ligados ate a data do saldo ja estao dentro dele (mostra para nao parecer que sumiram)
@@ -92,7 +101,8 @@ export function financeRow(item: FinItem, f: FinanceDoc | null, flows: Flow[] = 
     const incl = inside > 0 ? ` (${inside} ${inside > 1 ? "movimentos anteriores já estão" : "movimento anterior já está"} nesse saldo)` : "";
     const last0 = item.checks?.[item.checks.length - 1];
     const checked = { checkedDay: last0 && last0.d >= dayBR(at) ? last0.d : dayBR(at), diff: last0 && last0.d === dayBR(at) ? last0.bank - last0.est : null };
-    if (!f?.cdi.d.length) return { ...r, value: bal + net, cost: bal + net, note: `${fmtP(pct)} do CDI${tier} - saldo de ${fmtD(at)}${incl}${moved}`, problem: null,
+    const aplicado = (item.aplicado ?? bal) + net; // dinheiro seu: o lucro e tudo o que passou disso
+    if (!f?.cdi.d.length) return { ...r, value: bal + net, cost: aplicado, note: `${fmtP(pct)} do CDI${tier} - saldo de ${fmtD(at)}${incl}${moved}`, problem: null,
       calc: { base: bal, at, gain: 0, flows: fl, gross: bal + net, net: null, ...checked } };
     const v2 = p2 ? p2.v * cdiFactor(f, dayBR(at), p2.pct) : 0;
     const value = (bal - (p2?.v ?? 0)) * cdiFactor(f, dayBR(at), pct) + v2 + fl.reduce((s, x) => s + x.v * cdiFactor(f, x.d, pct), 0);
@@ -108,7 +118,7 @@ export function financeRow(item: FinItem, f: FinanceDoc | null, flows: Flow[] = 
     const calc = { base: bal, at, gain, flows: fl, gross: value, net: netValue, ...checked };
     const shown = netValue ?? value;
     return {
-      ...r, value: shown, cost: bal + net, monthly: monthlyOf(shown, year) * (netValue !== null ? 1 - irRate(age) : 1), yieldYear: year, calc,
+      ...r, value: shown, cost: aplicado, monthly: monthlyOf(shown, year) * (netValue !== null ? 1 - irRate(age) : 1), yieldYear: year, calc,
       note: `${(pct * 100).toLocaleString("pt-BR")}% do CDI${tier} - saldo de ${fmtD(at)}${incl}${moved} + rendimento estimado${netValue !== null ? " (líquido de IR)" : ""}`,
       stale: days > 60 ? `saldo informado há ${days} dias: confira no app do banco` : null,
     };

@@ -3,7 +3,7 @@ import { doc, setDoc } from "firebase/firestore";
 import { useEffect, useRef, useState } from "react";
 import { db } from "@/lib/firebaseClient";
 import { P } from "@/lib/paths";
-import { GROUPS, compareCdi, dayBR, financeSummary, impliedCdiPct, irRate, tesouroOptions, type FinGroup, type FinRow, type Flow } from "@/lib/financeMath";
+import { GROUPS, compareCdi, dayBR, financeSummary, fotoDoSaldo, impliedCdiPct, irRate, tesouroOptions, type FinGroup, type FinRow, type Flow } from "@/lib/financeMath";
 import type { AppConfig, FinanceDoc, FinItem, FinKind, WalletDoc } from "@/lib/types";
 import { INVEST_CAT, goalStatus, type Goal, accountBalance, accountsOf, addMonths, dirOf, investFlows, monthLabel, monthOf, newId, todayBR, type Account, type Gasto, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import GastosCard, { guardWrite, AccountForm, AccountsPanel, FixoForm, monthSnapshot, saveSetup, PayableForm } from "./GastosCard";
@@ -125,8 +125,15 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
   const upsert = async (it0: FinItem) => {
     // o formulario nao conhece as conferencias, o bruto/liquido e o "aplicado desde" do cofrinho: mantem os que ja havia
     const prev = items.find((x) => x.id === it0.id);
-    const keep = prev && prev.kind === it0.kind && it0.kind === "caixa" ? { ...(prev.checks ? { checks: prev.checks } : {}), ...(prev.shows ? { shows: prev.shows } : {}), ...(prev.since ? { since: prev.since } : {}) } : {};
-    const it = { ...keep, ...it0 };
+    const keep = prev && prev.kind === it0.kind && it0.kind === "caixa" ? { ...(prev.checks ? { checks: prev.checks } : {}), ...(prev.shows ? { shows: prev.shows } : {}), ...(prev.since ? { since: prev.since } : {}),
+      ...(prev.incl ? { incl: prev.incl } : {}), ...(prev.aplicado !== undefined ? { aplicado: prev.aplicado } : {}) } : {};
+    let it: FinItem = { ...keep, ...it0 };
+    // saldo novo no cadastro: guarda o que ja estava dentro dele e o dinheiro seu (o formulario pode ter trazido o total aplicado)
+    if (it.kind === "caixa" && (!prev || prev.balance !== it.balance || prev.balanceAt !== it.balanceAt)) {
+      const foto = fotoDoSaldo(prev ?? it, investFlows(months)[it.id] ?? [], it.balanceAt);
+      const mexeu = it0.aplicado !== undefined && it0.aplicado !== prev?.aplicado; // a pessoa digitou outro total aplicado
+      it = { ...it, incl: foto.incl, aplicado: mexeu ? it0.aplicado! : prev ? foto.aplicado : it.balance! };
+    }
     const list = items.some((x) => x.id === it.id) ? items.map((x) => (x.id === it.id ? it : x)) : [...items, it];
     if (it.kind === "bem") setBemEdit(undefined); else setInvEdit(undefined);
     await save(list, it.kind === "acao" || it.kind === "tesouro");
@@ -309,7 +316,7 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
                   return (
                     <ListRow key={r.item.id} onClick={() => setEdit(r.item.id)} chevron={false} muted={!!r.item.ignore}
                       title={<>{r.item.name}{r.item.reserva && <Badge tone="info">reserva</Badge>}</>}
-                      sub={r.problem ? <span className="warn">{r.problem}</span> : [r.kindLabel, r.yieldYear !== null ? `${pctS(r.yieldYear, 1)} ao ano` : null, r.monthly ? `rende ~${brl(r.monthly)}/mês` : null, checkedInfo(r)].filter(Boolean).join(" · ")}
+                      sub={r.problem ? <span className="warn">{r.problem}</span> : [r.kindLabel, r.yieldYear !== null ? `${pctS(r.yieldYear, 1)} ao ano` : null, r.monthly ? `rende ~${brl(r.monthly)}/mês` : null, checkedInfo(r), r.item.kind === "caixa" && r.item.aplicado === undefined ? "lucro só desde a última conferência (informe o total aplicado em alterar)" : null].filter(Boolean).join(" · ")}
                       value={<span className="pat-inv-v"><b>{r.value !== null ? brl(r.value) : "-"}</b>{gn !== null && Math.abs(gn) >= 0.01 && <small className={pnlClass(gn)}>{signed(gn)}</small>}</span>} />
                   );
                 })}
@@ -453,6 +460,7 @@ function ItemForm({ initial, fin, onSave, onCancel, only }: {
   const [p2pct, setP2pct] = useState(initial?.part2 ? String(initial.part2.pct).replace(".", ",") : "");
   const [value, setValue] = useState(initial?.value !== undefined ? String(initial.value).replace(".", ",") : "");
   const [reserva, setReserva] = useState(initial?.reserva ?? (initial ? false : true));
+  const [aplicado, setAplicado] = useState(initial?.aplicado !== undefined ? String(initial.aplicado).replace(".", ",") : "");
   const [err, setErr] = useState("");
   // Mais comuns primeiro, agrupados por tipo e em ordem de vencimento
   const rank = (id: string) => ["Tesouro Selic|", "Tesouro Prefixado|", "Tesouro IPCA+|", "Tesouro Prefixado com", "Tesouro IPCA+ com", "Tesouro Renda", "Tesouro Educa"]
@@ -476,7 +484,7 @@ function ItemForm({ initial, fin, onSave, onCancel, only }: {
       const day = initial?.kind === "caixa" && changed && !dateTouched
         ? new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10) : balanceAt;
       it = { ...base, name: name.trim() || "Cofrinho", balance: parse(balance), balanceAt: Date.parse(`${day}T12:00:00-03:00`),
-        cdiPct: parse(cdiPct) || 100, reserva, ...(part2 ? { part2 } : {}) };
+        cdiPct: parse(cdiPct) || 100, reserva, ...(part2 ? { part2 } : {}), ...(aplicado.trim() && parse(aplicado) >= 0 ? { aplicado: parse(aplicado) } : {}) };
     } else if (kind === "tesouro") {
       if (!title) return setErr("Escolha o título.");
       if (!(parse(qty) > 0)) return setErr("Informe a quantidade de títulos (ex.: 0,35).");
@@ -521,6 +529,8 @@ function ItemForm({ initial, fin, onSave, onCancel, only }: {
           <>
             <label>{hasPart2 ? "Saldo total hoje (R$)" : "Saldo hoje (R$)"}<input value={balance} inputMode="decimal" onChange={(e) => setBalance(e.target.value)} placeholder="5.000,00" /></label>
             <label>Data do saldo<input type="date" value={balanceAt} onChange={(e) => { setBalanceAt(e.target.value); setDateTouched(true); }} /></label>
+            <label>Quanto disso é dinheiro seu, sem o rendimento? (opcional, R$)<input value={aplicado} inputMode="decimal" onChange={(e) => setAplicado(e.target.value)} placeholder={balance || "4.000,00"} /></label>
+            <p className="mes-line">É a soma do que você guardou menos o que resgatou. Com ele, o lucro mostra todo o rendimento, e não só o desde a última conferência.</p>
             <label>{hasPart2 ? "% do CDI do resto" : "% do CDI"}<input value={cdiPct} inputMode="decimal" onChange={(e) => setCdiPct(e.target.value)} /></label>
             <label className="check full"><input type="checkbox" checked={hasPart2} onChange={(e) => setHasPart2(e.target.checked)} />
               Uma parte do saldo rende outra taxa (ex.: PicPay 120% numa parte e 102% no resto)</label>
@@ -798,7 +808,8 @@ function CheckBank({ item, row, fin, flows, months, onCheck }: {
   const confer = async () => {
     const bank = Math.round(parse(v) * 100) / 100;
     if (!(bank >= 0) || !v.trim() || est === null) return;
-    const next: FinItem = { ...item, balance: bank, balanceAt: Date.now(), checks: [...checks.filter((x) => x.d !== today), { d: today, bank, est: Math.round(est * 100) / 100 }].slice(-12) };
+    const foto = fotoDoSaldo(item, flows);
+    const next: FinItem = { ...item, balance: bank, balanceAt: Date.now(), incl: foto.incl, aplicado: foto.aplicado, checks: [...checks.filter((x) => x.d !== today), { d: today, bank, est: Math.round(est * 100) / 100 }].slice(-12) };
     // mostra o resultado na hora; a gravacao segue (sem internet, o Firebase envia quando voltar)
     onCheck(next).catch(() => { void tell("Não salvou a conferência (modo suporte ou sem conexão). Tente de novo."); });
     const diff = bank - est;
@@ -823,6 +834,7 @@ function CheckBank({ item, row, fin, flows, months, onCheck }: {
           <li><span>Saldo informado em {new Date(c.at).toLocaleDateString("pt-BR")}</span><b>{brl(c.base)}</b></li>
           {c.flows.map((x) => <li key={x.d + x.v}><span>{x.v >= 0 ? "Guardou" : "Resgatou"} em {x.d.slice(8, 10)}/{x.d.slice(5, 7)} (do extrato)</span><b>{x.v >= 0 ? "+" : "−"}{brl(Math.abs(x.v))}</b></li>)}
           <li><span>Rendimento estimado ({curPct.toLocaleString("pt-BR")}% do CDI, bruto)</span><b>+{brl(c.gain)}</b></li>
+          {item.aplicado !== undefined && row?.cost !== null && row?.cost !== undefined && <li><span>Dinheiro seu (aportes − resgates, sem rendimento)</span><b>{brl(row.cost)}</b></li>}
           <li className="tot"><span>Estimado hoje{c.net !== null ? " (bruto)" : ""}</span><b>{brl(c.gross)}</b></li>
           {c.net !== null && <li className="tot"><span>Líquido estimado (IR {Math.round(irRate(Math.floor((Date.now() - (item.since ?? c.at)) / 86_400_000)) * 1000) / 10}%) · conta no patrimônio</span><b>{brl(c.net)}</b></li>}
         </ul>

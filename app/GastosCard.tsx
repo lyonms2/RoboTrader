@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { db } from "@/lib/firebaseClient";
 import { P } from "@/lib/paths";
 import { negativeStarts } from "@/lib/alerts";
-import { CARD_PAY_CAT, GENERIC_CATS, INVEST_CAT, TRANSFER_CAT, customCats, setCustomCats, accNameFromDesc, looksDuplicate, suggestCard, suggestToAcc, unmatchedTransfers, accIdOf, accountsOf, accountsStatus, cardStatus, debts, guessBank, invNameFromDesc, linkable, ofxBalance, prevDay, suggestInv, type Account } from "@/lib/gastos";
+import { CARD_PAY_CAT, GENERIC_CATS, INVEST_CAT, TRANSFER_CAT, customCats, setCustomCats, accNameFromDesc, looksDuplicate, suggestCard, suggestToAcc, unmatchedTransfers, accIdOf, accountsOf, accountsStatus, cardStatus, debts, faturasDoMes, guessBank, invNameFromDesc, linkable, ofxBalance, prevDay, suggestInv, type Account } from "@/lib/gastos";
 import type { FinItem } from "@/lib/types";
 import { CardPayForm } from "./CardsLoans";
 import { RecvSelect, linkRecv, receive } from "./Receivables";
@@ -73,7 +73,10 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
   };
   // o que paga no cartao (assinatura, fixo no cartao) entra pela fatura: nao soma no "ainda a pagar" da conta
   const pending = bills.filter((b) => !b.paid && !b.card);
-  const pendingTotal = pending.reduce((a, p) => a + p.v, 0);
+  // faturas de cartao do mes (vencem nele ou estao atrasadas): saem da conta quando forem pagas
+  const faturas = faturasDoMes(m, months, setup);
+  const fatTotal = faturas.reduce((a, f) => a + f.rest, 0);
+  const pendingTotal = pending.reduce((a, p) => a + p.v, 0) + fatTotal;
   // o que ainda deve cair no mes: entradas fixas nao recebidas + parcelas de quem te deve
   const toGet = incLeft.reduce((a, b) => a + b.v, 0) + recLeft.reduce((a, x) => a + (x.row.v ?? x.r.parcela), 0);
   const prevAvg = useMemo(() => {
@@ -224,8 +227,8 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
   const paidBills = sorted.filter((b) => b.paid);
   const openBills = sorted.filter((b) => !b.paid);
   const incSorted = [...incomes].sort((x, y) => Number(!!x.paid) - Number(!!y.paid) || x.d.localeCompare(y.d));
-  const lateN = openBills.filter((b) => b.d < today).length + incLeft.filter((b) => b.d < today).length + recs.filter((x) => x.row.status === "atrasada").length;
-  const toPayN = pending.length + incLeft.length + recLeft.length;
+  const lateN = openBills.filter((b) => b.d < today).length + faturas.filter((f) => f.due < today).length + incLeft.filter((b) => b.d < today).length + recs.filter((x) => x.row.status === "atrasada").length;
+  const toPayN = pending.length + faturas.length + incLeft.length + recLeft.length;
   const payBill = pay && pay.kind !== "recv" ? (pay.kind === "bill" ? bills : incomes).find((b) => b.ref === pay.ref) ?? null : null;
   const payRec = pay && pay.kind === "recv" ? recs.find((x) => x.r.id === pay.id && x.row.k === pay.k) ?? null : null;
   const openItem = open ? items.find((g) => g.id === open) ?? null : null;
@@ -348,8 +351,25 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
       {rc > 0 && <Review months={months} setup={setup} invest={invest} count={rc} />}
 
       <Fold id="mes-contas" title="Contas do mês" count={lateN || undefined} countTone="neg" defaultOpen={toPayN > 0 || !bills.length}
-        meta={bills.length ? `${bills.length - pending.length} de ${bills.length} pagas` : undefined}
+        meta={bills.length || faturas.length ? `${bills.length - pending.length} de ${bills.length} pagas${faturas.length ? ` · ${faturas.length} ${faturas.length === 1 ? "fatura" : "faturas"}` : ""}` : undefined}
         action={onFixo && <Button variant="link" size="sm" icon={<Plus size={14} aria-hidden="true" />} onClick={() => onFixo(null, "fixo")}>conta</Button>}>
+        {faturas.length > 0 && <div className="ui-list mes-fats">
+          {faturas.map((f) => {
+            const dd = Math.round((Date.parse(`${f.due}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+            return (
+              <div key={f.card + f.fm} className="mes-bill">
+                <div className="mes-bill-main">
+                  <span className="mes-date"><b>{f.due.slice(8, 10)}</b><span>{MES_OPTS[Number(f.due.slice(5, 7)) - 1]}</span></span>
+                  <button type="button" className="mes-bill-txt" onClick={() => onCardBuy?.(f.card, prevDay(f.close))} disabled={!onCardBuy} title="Abrir a fatura"><span className="mes-bill-name">Fatura {f.name}</span>
+                    <span className="mes-bill-tags">{dd < 0 ? <Badge tone="neg">venceu há {-dd} {dd === -1 ? "dia" : "dias"}</Badge> : dd === 0 ? <Badge tone="warn">vence hoje</Badge> : null}
+                      <span className="mes-bill-sub">{f.status === "aberta" ? "ainda aberta: o valor pode subir" : `fatura de ${monthLabel(f.fm)}`}</span></span></button>
+                  <span className="mes-bill-v">{brl(f.rest)}</span>
+                  {onCardBuy && <Button variant="primary" size="sm" onClick={() => onCardBuy(f.card, prevDay(f.close))} title="Abre a fatura em Cartões">Pagar</Button>}
+                </div>
+              </div>
+            );
+          })}
+        </div>}
         {bills.length > 0 ? (
           <div className="ui-list">
             {openBills.map((p) => billRow(p))}
@@ -357,8 +377,8 @@ export default function GastosCard({ months, setup, invest = [], onBens, onCard,
             {paidBills.length > 0 && <button type="button" className="mes-list-more" onClick={() => setShowPaid(!showPaid)}>
               {showPaid ? "esconder as pagas" : `ver ${paidBills.length > 1 ? `as ${paidBills.length} contas pagas` : "a conta paga"}`}</button>}
           </div>
-        ) : <UiCard><p className="mes-empty">Nenhuma conta a pagar neste mês. Cadastre aluguel, internet, luz… e o site avisa quando vencer e liga ao extrato sozinho.</p></UiCard>}
-        {pendingTotal > 0 && <p className="mes-line">Falta pagar {brl(pendingTotal)}</p>}
+        ) : faturas.length ? null : <UiCard><p className="mes-empty">Nenhuma conta a pagar neste mês. Cadastre aluguel, internet, luz… e o site avisa quando vencer e liga ao extrato sozinho.</p></UiCard>}
+        {pendingTotal > 0 && <p className="mes-line">Falta pagar {brl(pendingTotal)}{fatTotal > 0 ? ` (${brl(fatTotal)} em ${faturas.length === 1 ? "fatura" : "faturas"} de cartão)` : ""}</p>}
         {(incomes.length > 0 || onFixo) && (
           <div className="mes-subhead"><b>Entradas fixas</b>
             <span>{incomes.length ? `${incomes.length - incLeft.length} de ${incomes.length} recebidas` : ""}</span>

@@ -33,4 +33,22 @@ const f2 = M([{ id: 'x', d: '2026-12-02', desc: 'Emprestimo', v: 300, tipo: 'gas
 eq('parcela atrasada', [G.monthBills('2026-11', [], s2, f2)[0].paid?.id ?? null, G.monthBills('2026-12', f2['2026-12'].items, s2, f2)[0].paid?.id ?? null], ['x', null]);
 // longe demais (mais de 3 meses) nao entra
 eq('fora da janela', G.itemsDaConta('2026-05', [], M([pg('z', '2026-12-01', { fm: '2026-05' })])).length, 0);
+
+// ---- faturas do cartao no "a pagar" do mes
+{
+  const c = { id: 'pp', name: 'PicPay', closeDay: 3, dueDay: 10 }, c2 = { id: 'mp', name: 'Mercado Pago', closeDay: 28, dueDay: 7 };
+  const s3 = { ...G.EMPTY_SETUP, cards: [c, c2] };
+  const compra = (id, d, v, card = 'pp') => ({ id, d, desc: 'Loja ' + id, v, tipo: 'gasto', cat: 'Compras', card });
+  const mm = M([compra('a', '2026-11-10', 821.15), compra('b', '2026-12-05', 300), compra('c', '2026-12-10', 200, 'mp')]);
+  const hoje = '2026-12-11';
+  const f = G.faturasDoMes('2026-12', mm, s3, hoje);
+  eq('fatura vencida no mes entra', f.map((x) => [x.name, x.due, x.rest, x.status]), [['PicPay', '2026-12-10', 821.15, 'vencida']]);
+  eq('fatura que vence no mes seguinte fica para ele', G.faturasDoMes('2027-01', mm, s3, hoje).map((x) => [x.name, x.due, x.rest]), [['Mercado Pago', '2027-01-07', 200], ['PicPay', '2027-01-10', 300]]);
+  const pago = M([compra('a', '2026-11-10', 821.15), { id: 'p', d: '2026-12-10', desc: 'Pagamento fatura', v: 821.15, tipo: 'neutro', cat: 'Fatura do cartao', payCard: 'pp', io: 'out' }]);
+  eq('fatura paga sai', G.faturasDoMes('2026-12', pago, s3, hoje).length, 0);
+  const meio = M([compra('a', '2026-11-10', 821.15), { id: 'p', d: '2026-12-10', desc: 'Pagamento fatura', v: 500, tipo: 'neutro', cat: 'Fatura do cartao', payCard: 'pp', io: 'out' }]);
+  eq('fatura paga em parte: so o resto', G.faturasDoMes('2026-12', meio, s3, hoje).map((x) => x.rest), [321.15]);
+  const velha = M([compra('v', '2026-10-10', 90)]);
+  eq('atrasada de outro mes aparece no mes atual', [G.faturasDoMes('2026-12', velha, s3, hoje).map((x) => x.due), G.faturasDoMes('2027-01', velha, s3, hoje).length], [['2026-11-10'], 0]);
+}
 console.log('contas: ' + ok + ' certos, ' + bad + ' falhas'); process.exit(bad ? 1 : 0);

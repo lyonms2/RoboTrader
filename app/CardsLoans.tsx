@@ -17,7 +17,7 @@ import { budgetAlerts, saveBatch } from "./gastosShared";
 import { desfazer } from "@/lib/fatura";
 import FaturaImport from "./FaturaImport";
 export { budgetAlerts };
-const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const brl = (v: number, d = 2) => `R$\u00a0${fmt(v, d)}`;
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 

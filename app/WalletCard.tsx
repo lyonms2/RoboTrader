@@ -7,7 +7,7 @@ import { AllocationBar, HistoryLine, ProtocolBars } from "./WalletCharts";
 import HoldingsCard, { holdings, holdingsSummary } from "./HoldingsCard";
 
 import Note from "./Note";
-const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 2) => `${v > 0 ? "+" : ""}${fmt(v, d)}`;
 const pnlClass = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 const pct = (v: number, total: number) => (total > 0 ? `${fmt((v / total) * 100, 1)}%` : "-");

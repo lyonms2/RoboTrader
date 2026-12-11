@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { WalletHistoryDoc, WalletItem } from "@/lib/types";
 import type { ClassTotals } from "@/lib/walletMath";
 
-const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 // Ordem fixa das classes (a cor segue a classe, nunca a posicao)
 const CLASSES: { key: WalletItem["cls"]; label: string }[] = [
   { key: "stable", label: "Dólar" }, { key: "BTC", label: "BTC" }, { key: "ETH", label: "ETH" },

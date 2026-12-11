@@ -4,7 +4,7 @@ import { GROUPS } from "@/lib/financeMath";
 import type { NetWorthDoc } from "@/lib/patrimonio";
 
 import Note from "./Note";
-const fmt = (v: number, d = 0) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 0) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const brl = (v: number, d = 0) => `R$\u00a0${fmt(v, d)}`;
 const date = (t: number) => new Date(t).toLocaleDateString("pt-BR");
 const RANGES = [

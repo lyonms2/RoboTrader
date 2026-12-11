@@ -3,7 +3,7 @@ import { Fragment, useState } from "react";
 import type { FichaDoc, TokenFicha } from "@/lib/types";
 
 import Note from "./Note";
-const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 // Valores grandes abreviados (mi = milhoes, bi = bilhoes)
 const big = (v: number | null) =>
   v === null ? "-" : v >= 1e9 ? `$${fmt(v / 1e9, 1)} bi` : v >= 1e6 ? `$${fmt(v / 1e6, 1)} mi` : v >= 1e3 ? `$${fmt(v / 1e3, 0)} mil` : `$${fmt(v, 0)}`;

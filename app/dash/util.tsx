@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { SYMBOLS, type AppConfig, type LatestDoc } from "@/lib/types";
 import { type Prices } from "../usePrices";
 
-export const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+export const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 // Sem arredondar: quantidades com ate 8 casas (precisao da corretora) e precos com 2 a 8 casas
 export const fmtQty = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 8 });
 export const fmtPx = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: v >= 100 ? 2 : v >= 1 ? 4 : 6 });

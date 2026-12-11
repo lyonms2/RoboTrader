@@ -22,7 +22,7 @@ export { guardWrite, saveMonth, saveSetup, monthSnapshot, upcoming, reviewCount,
 
 import Note from "./Note";
 import { CRYPTO_CATS, useShowCrypto } from "./cryptoPref";
-const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const brl = (v: number, d = 2) => `R$\u00a0${fmt(v, d)}`;
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const normTxt = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); // busca sem acento
@@ -1021,7 +1021,7 @@ function HowItWorks() {
           <tr><td><b>Guardar no cofrinho / resgatar</b></td><td>não conta</td><td>sai / entra</td><td>não muda (vai para o cofrinho)</td></tr>
           <tr><td><b>Comprar cripto</b> (Pix para corretora/ramp)</td><td>não conta (&quot;Compra de cripto&quot;)</td><td>sai da conta</td><td>não muda (aparece na carteira)</td></tr>
           <tr><td><b>Pix entre suas contas</b></td><td>não conta</td><td>sai de uma, entra na outra</td><td>não muda (escolha a conta de destino)</td></tr>
-          <tr><td><b>Dinheiro que você passa para alguém pagar por você</b> (conta sem extrato)</td><td>só quando você lança o que foi pago (&quot;Pago com&quot; essa conta)</td><td>sai da sua, fica &quot;a discriminar&quot; na outra</td><td>não muda até virar gasto</td></tr>
+          <tr><td><b>Dinheiro que você passa para alguém pagar por você</b> (conta sem extrato)</td><td>só quando você lança o que foi pago (&quot;Pago com&quot; essa conta)</td><td>sai da sua, fica na outra até você lançar os gastos feitos com ela</td><td>não muda até virar gasto</td></tr>
           <tr><td><b>Gasto fixo</b> (aluguel, internet...)</td><td>conta quando aparece no extrato</td><td>sai da conta</td><td>diminui</td></tr>
         </tbody>
       </table></div>
@@ -1058,16 +1058,16 @@ export function AccountsPanel({ months, setup, m, onEdit }: { months: Record<str
         {st.rows.map((r) => (
           <li key={r.acc.id}>
             <span className="acc-name">{r.acc.name}</span>
-            <span><b className={r.now < 0 ? "neg" : ""}>{brl(r.now)}</b>
+            <span><b className={r.now < -0.005 ? "neg" : ""}>{brl(r.now)}</b>
               {isNow && (() => { const lt = accountMoves(months, accounts, r.acc.id, todayBR(), `${m}-31`); const sum = lt.reduce((t, x) => t + x.v, 0);
                 return lt.length ? <span className="muted" title={`${lt.length} lançamento(s) com data mais adiante neste mês`}> &rarr; {brl(r.now + sum)} com agendados</span> : null; })()}</span>
             {/* situacao em poucas palavras; a explicacao completa fica no "title" (passe o mouse) */}
             <span className={r.informed ? "muted" : "warn"} title={r.acc.noStatement
-              ? (r.now > 0.005 ? `Recebeu ${brl(r.now)} que ainda não foram discriminados: lance o que foi pago com "Pago com: ${r.acc.name}".`
+              ? (r.now > 0.005 ? `Entraram ${brl(r.now)} nesta conta e ainda não há gasto lançado com eles. Se já foram gastos, lance as compras com a conta ${r.acc.name}; se o dinheiro ainda está lá, está certo.`
                 : r.now < -0.005 ? `Saiu ${brl(-r.now)} a mais do que entrou: falta ligar a transferência que mandou dinheiro para ela (Pix como "Transferência entre contas" -> ${r.acc.name}), ou algum gasto foi lançado nela por engano.`
                 : "Tudo discriminado.")
               : r.acc.at ? "O saldo foi conferido nessa data; o resto vem dos lançamentos." : r.used ? "Sem saldo conferido: o valor é só o movimento desde o primeiro lançamento." : ""}>
-              {r.acc.noStatement ? (r.now > 0.005 ? `sem extrato - ${brl(r.now)} a discriminar` : r.now < -0.005 ? "sem extrato - falta ligar uma transferência" : "sem extrato - em dia")
+              {r.acc.noStatement ? (r.now > 0.005 ? `sem extrato - ${brl(r.now)} sem gasto lançado` : r.now < -0.005 ? "sem extrato - falta ligar uma transferência" : "sem extrato - em dia")
                 : r.acc.at ? `conferido ${dm(r.acc.at)}` : r.used ? "sem saldo conferido" : "sem lançamentos"}
             </span>
             <span className="acc-btns">

@@ -1207,9 +1207,9 @@ export const linkable = (items: FinItem[]) => items.filter((i) => i.kind === "ca
 
 // Movimentos ligados a cada investimento: + quando saiu da conta para ele (guardou), - quando voltou (resgatou)
 export function investFlows(months: Record<string, MonthDoc>) {
-  const out: Record<string, { d: string; v: number }[]> = {};
+  const out: Record<string, { d: string; v: number; id: string }[]> = {};
   for (const md of Object.values(months))
-    for (const g of md.items) if (g.inv) (out[g.inv] ??= []).push({ d: g.d, v: -dirOf(g) * g.v });
+    for (const g of md.items) if (g.inv) (out[g.inv] ??= []).push({ d: g.d, v: -dirOf(g) * g.v, id: g.id });
   return out;
 }
 

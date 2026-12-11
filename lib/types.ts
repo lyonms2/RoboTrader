@@ -42,6 +42,8 @@ export type FinItem = {
   // conferencias com o app do banco (o saldo do banco vira o novo saldo): d = dia, bank = o que o banco mostrou, est = o que o site estimava
   checks?: { d: string; bank: number; est: number }[];
   shows?: "bruto" | "liquido"; // o app do banco mostra o saldo bruto (padrao) ou ja com IR/IOF descontado
+  incl?: string[]; // caixa: lancamentos ligados que ja estao dentro do saldo informado (um aporte do mesmo dia, lancado depois, ainda soma)
+  aplicado?: number; // caixa: quanto do saldo informado e dinheiro seu (aportes - resgates), sem o rendimento. Base do lucro
   title?: string; // tesouro: "Tesouro Selic|01/03/2029" (tipo|vencimento)
   ticker?: string; // acao/FII/ETF na B3, sem ".SA"
   qty?: number; avg?: number; // tesouro e acao: quantidade e preco medio por unidade (R$)

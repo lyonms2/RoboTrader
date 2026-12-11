@@ -1298,3 +1298,13 @@ export function accNameFromDesc(desc: string) {
   const first = who.split(/\s+/)[0] ?? "Conta";
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
 }
+
+// Faturas de cartao que pesam no mes m: as que vencem nele e ainda tem saldo e, no mes atual, tambem as atrasadas de meses anteriores.
+// Quem paga a fatura pela conta tira esse dinheiro do mes, entao ela entra no "a pagar" (as compras no cartao nao entram uma a uma)
+export function faturasDoMes(m: string, months: Record<string, MonthDoc>, setup: GastosSetup, today = todayBR()) {
+  const atual = m === monthOf(today);
+  return setup.cards.flatMap((c) => cardStatus(c, months, today).faturas
+    .filter((f) => f.status !== "paga" && f.rest > 0.005 && (monthOf(f.due) === m || (atual && f.due < `${m}-01`)))
+    .map((f) => ({ card: c.id, name: c.name, fm: f.m, due: f.due, close: f.close, rest: Math.round(f.rest * 100) / 100, status: f.status })))
+    .sort((a, b) => a.due.localeCompare(b.due));
+}

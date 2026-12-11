@@ -2,7 +2,7 @@
 import type { CandidatesDoc, CandidateRow } from "@/lib/candidates";
 
 import Note from "./Note";
-const fmt = (v: number, d = 0) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 0) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (v: number) => `${v > 0 ? "+" : ""}${fmt(v * 100)}%`;
 const pnlClass = (v: number) => (v > 0 ? "pos" : v < 0 ? "neg" : "");
 const LABEL: Record<CandidateRow["verdict"], string> = {

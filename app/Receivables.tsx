@@ -10,7 +10,7 @@ import { CatSelect, saveMonth, saveSetup } from "./GastosCard";
 import { ask, askText, tell } from "./Dialog";
 void tell;
 
-const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const brl = (v: number, d = 2) => `R$\u00a0${fmt(v, d)}`;
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const num = (x: string) => Number(x.replace(/\./g, "").replace(",", ".")) || 0;

@@ -9,7 +9,7 @@ import { holdings, type Row } from "@/lib/holdings";
 import Note from "./Note";
 export { holdings };
 
-const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const qtyFmt = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: v >= 1 ? 4 : 8 });
 // Preco com casas suficientes para tokens baratos
 const pxFmt = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 4 : 8 });

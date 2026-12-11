@@ -6,7 +6,7 @@ import { PiggyBank, Target } from "lucide-react";
 import { ALLOC_GROUPS, GROUPS, planAporte, type FinGroup } from "@/lib/financeMath";
 import { Badge, Button, Card, Progress, Section, Sheet } from "./ui";
 
-const fmt = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const brl = (v: number) => `R$ ${fmt(v)}`;
 const pctS = (v: number) => `${fmt(v * 100, v * 100 % 1 ? 1 : 0)}%`;
 const num = (s: string) => Number(s.replace(/\./g, "").replace(",", ".")) || 0;

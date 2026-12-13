@@ -198,12 +198,12 @@ export function MoneyMix({ cfg, fin, wallet, spend, months, setup }: Ctx) {
   );
 }
 
-export function NetWorthBlock({ cfg, fin, wallet, months, setup, nwHist }: Ctx & { nwHist: NetWorthDoc[] }) {
+export function NetWorthBlock({ cfg, fin, wallet, months, setup, nwHist, nwPicos }: Ctx & { nwHist: NetWorthDoc[]; nwPicos?: NetWorthDoc[] }) {
   // comeco do grafico: guardado na configuracao (os dias anteriores nao sao apagados)
   const onStart = async (d: string | null) => {
     guardWrite();
     await setDoc(doc(db(), P("config/main")), { nwStart: d ?? deleteField() }, { merge: true });
   };
-  return <NetWorthChart hist={nwHist} live={netWorth(cfg, fin, wallet, months, setup)} start={cfg.nwStart ?? null} onStart={onStart} />;
+  return <NetWorthChart hist={nwHist} picos={nwPicos} live={netWorth(cfg, fin, wallet, months, setup)} start={cfg.nwStart ?? null} onStart={onStart} />;
 }
 

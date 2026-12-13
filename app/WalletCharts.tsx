@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { separaPicos } from "@/lib/picos";
 import type { WalletHistoryDoc, WalletItem } from "@/lib/types";
 import type { ClassTotals } from "@/lib/walletMath";
 
@@ -75,7 +76,11 @@ export function HistoryLine({ history: raw }: { history: WalletHistoryDoc[] }) {
   // um ponto por dia de Brasilia (o ultimo retrato do dia): retratos antigos gravados com o dia em UTC podiam repetir o dia
   const byDay = new Map<string, WalletHistoryDoc>();
   for (const h of [...raw].sort((a, b) => a.t - b.t)) byDay.set(new Date(h.t - 3 * 3_600_000).toISOString().slice(0, 10), h);
-  const history = [...byDay.values()];
+  // dia que pulou para longe e voltou no seguinte: fora da linha, a nao ser que a pessoa peca para ver
+  const [comPicos, setComPicos] = useState(false);
+  const todos = [...byDay.values()];
+  const { ok, picos } = separaPicos(todos, (h) => h.total);
+  const history = comPicos ? todos : ok;
   // largura real (o texto do eixo nao encolhe no celular)
   const box = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(640);
@@ -143,6 +148,8 @@ export function HistoryLine({ history: raw }: { history: WalletHistoryDoc[] }) {
           {parts.map((x) => <span key={x.k} className="chip"><span className="muted">{x.k}</span> <b className={x.v >= 0 ? "pos" : "neg"}>{x.v >= 0 ? "+" : "-"}{fmt(Math.abs(x.v))} USD</b></span>)}
         </p>
       )}
+      {picos.length > 0 && <p className="muted small">{picos.map((p) => `${date(p.t)} (${fmt(p.total)} USD)`).join(", ")}: leitura fora do comum, que voltou no dia seguinte. {comPicos ? "Está na linha." : "Ficou fora da linha."}{" "}
+        <button type="button" className="link" onClick={() => { setIdx(null); setComPicos(!comPicos); }}>{comPicos ? "tirar" : "mostrar"}</button></p>}
       <p className="muted small">Mostra o total das carteiras, não só ganho ou perda: dinheiro que entrou ou saiu das carteiras também move a linha.
         {addrChanges.length ? " A linha tracejada marca o dia em que as carteiras cadastradas mudaram." : ""}</p>
     </figure>

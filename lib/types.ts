@@ -148,11 +148,13 @@ export type WalletDoc = {
   pnlErrors?: string[]; // por que o preco medio automatico falhou (por carteira)
   pnlTriedAt?: number; // ultima tentativa (para nao gastar a cota com cliques seguidos)
   pnlThrottled?: boolean; // a ultima tentativa bateu no limite da Zerion (429): espera 3 h
+  firme?: { total: number; at: number } | null; // ultima leitura aceita (lib/picos.ts)
+  salto?: { total: number; at: number; de: number; mudou?: { nome: string; de: number; para: number; qDe: number; qPara: number }[] } | null; // leitura fora do comum em espera: a tela e os graficos ficam com a ultima boa
 };
 
 // Documento wallet_history/{AAAA-MM-DD}: ultimo retrato do dia, para o grafico de evolucao
 // addr = carteiras lidas naquele dia (para marcar quando uma carteira entrou ou saiu da conta)
-export type WalletHistoryDoc = { t: number; total: number; byClass: Record<WalletItem["cls"], number>; addr?: string };
+export type WalletHistoryDoc = { t: number; total: number; byClass: Record<WalletItem["cls"], number>; addr?: string; byApp?: Record<string, number> }; // byApp: valor por protocolo, para achar a causa de um salto
 
 // Documento fichas/main: ficha de cada token (oferta, avaliacao, receita), gerada pelo servidor
 export type TokenFicha = {

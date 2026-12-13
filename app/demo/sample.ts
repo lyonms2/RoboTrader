@@ -1,11 +1,13 @@
 // Dados ficticios para a pagina de demonstracao (so em desenvolvimento). Nada aqui e de ninguem
 import type { ProvDoc } from "@/lib/b3";
 import type { BaseCvm } from "@/lib/empresas";
-import { DEFAULT_CONFIG, type FinanceDoc } from "@/lib/types";
+import type { NetWorthDoc } from "@/lib/patrimonio";
+import { DEFAULT_CONFIG, type FinanceDoc, type WalletDoc } from "@/lib/types";
 import { EMPTY_SETUP, addMonths, monthOf, todayBR, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import type { Demo } from "../Dashboard";
 import { demoRobo } from "./robo";
 
+const ENDERECO_DEMO = `0x${"1".repeat(40)}`; // ficticio
 // kind: normal; apertado (atrasos e sobra negativa); novo (quase sem dados)
 export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo" = "normal"): Demo {
   const t = todayBR();
@@ -102,10 +104,24 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     { id: "b1", kind: "bem" as const, name: "Carro", value: 38000, bemType: "veiculo" as const },
   ] };
   // robo de exemplo (sinais calculados pela regra sobre precos inventados), com posicoes para o painel do dono
-  const cfgRobo = { ...cfg, capitalUsdt: 3000, positions: { BTCUSDT: 0.02, ETHUSDT: 0, SOLUSDT: 6 }, avgPrice: { BTCUSDT: 31000, SOLUSDT: 38 } };
+  const cfgRobo = { ...cfg, ...(papelDemo ? { wallets: [ENDERECO_DEMO] } : {}), capitalUsdt: 3000, positions: { BTCUSDT: 0.02, ETHUSDT: 0, SOLUSDT: 6 }, avgPrice: { BTCUSDT: 31000, SOLUSDT: 38 } };
   const robo = kind === "novo" ? { latest: [], trades: [], fichas: null } : demoRobo(cfgRobo);
+  // carteira cripto ficticia (dono), com um dia de leitura errada no historico: o grafico deixa esse dia fora da linha
+  const usd = (v: number) => ({ stable: v - 25, BTC: 20, ETH: 5, SOL: 0, outro: 0 });
+  const carteira: WalletDoc | null = !papelDemo ? null : {
+    address: ENDERECO_DEMO, at: Date.now(), total: 1778, lighter: null, errors: [], salto: { total: 7061, at: ha(0), de: 1778, mudou: [{ nome: "USDC (Protocolo A, arbitrum, deposit)", de: 1753, para: 7036, qDe: 1753, qPara: 1753 }] }, items: [
+      { app: "Protocolo A", chain: "arbitrum", type: "deposit", symbol: "USDC", name: "USDC", qty: 1753, value: 1753, cls: "stable", maturity: null },
+      { app: "Carteira", chain: "arbitrum", type: "wallet", symbol: "WBTC", name: "WBTC", qty: 0.0004, value: 20, cls: "BTC", maturity: null },
+      { app: "Carteira", chain: "arbitrum", type: "wallet", symbol: "ETH", name: "ETH", qty: 0.003, value: 5, cls: "ETH", maturity: null },
+    ] };
+  const totais = Array.from({ length: 20 }, (_, i) => (i === 18 ? 7061 : 1790 - i));
+  const histCarteira = !papelDemo ? [] : totais.map((v, i) => ({ t: ha(19 - i), total: v, byClass: usd(v), addr: ENDERECO_DEMO }));
+  const nwHist: NetWorthDoc[] = !papelDemo ? [] : totais.map((v, i) => ({
+    t: ha(19 - i), day: new Date(ha(19 - i) - 3 * 3_600_000).toISOString().slice(0, 10), bens: 9000 + v * 5.6, dividas: 7000, net: 2000 + v * 5.6,
+    byGroup: { reserva: 6100, conta: 2900, rendafixa: 0, acoes: 0, fiis: 0, outro: 0, bens: 0, cripto: 140, dolar: v * 5.6 - 140 },
+  }));
   return {
-    cfg: kind === "novo" ? cfg : cfgRobo, latest: robo.latest, trades: robo.trades.map((x, i) => ({ ...x, id: `d${i}` })), wallet: null, walletHistory: [], fichas: robo.fichas, months, setup, finance,
+    cfg: kind === "novo" ? cfg : cfgRobo, latest: robo.latest, trades: robo.trades.map((x, i) => ({ ...x, id: `d${i}` })), wallet: carteira, walletHistory: histCarteira, nwHist, fichas: robo.fichas, months, setup, finance,
     ...(member ? { member: true, until: Date.now() + 4 * 86_400_000 } : {}),
   };
 }

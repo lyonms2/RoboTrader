@@ -1,5 +1,6 @@
 import { adminDb } from "./firebaseAdmin";
 import type { WalletDoc, WalletItem, WalletPerp } from "./types";
+import { conferirSalto, oQueMudou, valorEstavel } from "./picos";
 import { walletTotals } from "./walletMath";
 import { writeDaily } from "./historyServer";
 import { isEvmAddress, isSolAddress, walletAddresses, walletKey } from "./addresses";
@@ -31,6 +32,7 @@ export function maturityOf(name: string): number | null {
 }
 
 type ZerionPosition = {
+  id?: string;
   attributes: {
     name: string;
     position_type: string;
@@ -113,17 +115,20 @@ async function zerion(address: string): Promise<WalletItem[]> {
   let url: string | null =
     `${ZERION}/wallets/${address}/positions/?filter[positions]=no_filter&filter[trash]=only_non_trash&currency=usd&sort=value`;
   const items: WalletItem[] = [];
+  const vistos = new Set<string>(); // a mesma posicao em duas paginas nao conta duas vezes
   for (let page = 0; url && page < 10; page++) {
     const res: Response = await fetch(url, { headers: { accept: "application/json", authorization: auth }, cache: "no-store" });
     if (res.status === 202) throw new Error("a Zerion ainda esta indexando a carteira; tente de novo em 1 minuto");
     if (!res.ok) throw new Error(`Zerion respondeu HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const body = (await res.json()) as { data: ZerionPosition[]; links?: { next?: string } };
     for (const p of body.data) {
+      if (p.id && vistos.has(p.id)) continue;
+      if (p.id) vistos.add(p.id);
       const a = p.attributes;
       const app = a.application_metadata?.name ?? a.protocol ?? "Carteira";
       if (/lighter/i.test(app)) continue; // vem da API da Lighter, com mais detalhe
       const symbol = a.fungible_info?.symbol ?? a.name;
-      const value = a.value ?? 0;
+      const value = valorEstavel(symbol, a.quantity.float, a.value ?? 0);
       if (value < 0.01 && a.position_type !== "loan") continue;
       items.push({
         app,
@@ -197,7 +202,8 @@ export async function readWallet(addresses: string[]): Promise<WalletDoc> {
 
 // Le a carteira e grava wallet/main. Sem chave da Zerion ainda grava a parte da Lighter (com o aviso).
 // base = espaco de quem atualiza ("" = dono, "users/{uid}/" = membro)
-export async function refreshWallet({ force, base = "" }: { force: boolean; base?: string }) {
+// aceitar = a pessoa confirmou que o salto e de verdade (deposito ou saque): entra sem esperar
+export async function refreshWallet({ force, base = "", aceitar }: { force: boolean; base?: string; aceitar?: boolean }) {
   const db = adminDb();
   const addresses = walletAddresses((await db.doc(`${base}config/main`).get()).data() ?? {});
   if (!addresses.length) return { skipped: true, reason: "sem endereco de carteira na Configuracao" };
@@ -226,12 +232,24 @@ export async function refreshWallet({ force, base = "" }: { force: boolean; base
       doc.pnlErrors = [String(e)];
     }
   }
+  // salto grande: espera se confirmar antes de entrar nos graficos (lib/picos.ts)
+  const { firme, salto } = aceitar ? { firme: { total: doc.total, at: doc.at }, salto: null } : conferirSalto(prev, doc);
+  if (salto && prev) {
+    // fica a ultima leitura boa na tela e nas contas; a estranha so vai anotada, com o que mudou
+    const espera = { ...prev, firme, salto: { ...salto, total: doc.total, mudou: oQueMudou(prev.items, doc.items) } };
+    await ref.set(JSON.parse(JSON.stringify(espera)));
+    return { skipped: false, total: prev.total, errors: [...doc.errors, `leitura da carteira fora do comum ($${doc.total.toFixed(2)}): mantida a anterior até confirmar`] };
+  }
+  Object.assign(doc, { firme, salto: null });
   await ref.set(JSON.parse(JSON.stringify(doc)));
   // Um retrato por dia (o ultimo do dia vale) para o grafico de evolucao; so com a leitura completa
   if (!doc.errors.length) {
     // dia no horario de Brasilia (antes era UTC: depois das 21:00 o retrato caia no dia seguinte)
     const day = new Date(doc.at - 3 * 3_600_000).toISOString().slice(0, 10);
-    await writeDaily(base, "wallet_history", day, { t: doc.at, total: doc.total, byClass: walletTotals(doc).byClass, addr: doc.address });
+    const byApp: Record<string, number> = {};
+    for (const i of doc.items) byApp[i.app] = Math.round(((byApp[i.app] ?? 0) + i.value) * 100) / 100;
+    if (doc.lighter) byApp.Lighter = Math.round(doc.lighter.value * 100) / 100;
+    await writeDaily(base, "wallet_history", day, { t: doc.at, total: doc.total, byClass: walletTotals(doc).byClass, addr: doc.address, byApp });
   }
   return { skipped: false, total: doc.total, errors: doc.errors };
 }

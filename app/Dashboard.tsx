@@ -26,6 +26,7 @@ import { CRYPTO_TABS, Modal, TabId, ago, fmt, priceOf } from "./dash/util";
 import { Overview } from "./dash/Overview";
 import type { Money } from "./planoData";
 import { AssetCard, Performance, RoboResumo } from "./dash/Robo";
+import { separaPicos } from "@/lib/picos";
 import CarteiraRobo from "./dash/CarteiraRobo";
 import { TradeForm, TradesTable } from "./dash/Trades";
 import { ConfigForm, MemberConfigForm } from "./dash/ConfigForms";
@@ -295,7 +296,11 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
   setCardsReg(gSetup.cards); // categorias criadas por voce (usadas nos menus e nos totais)
   const debt = useMemo(() => debts(months, gSetup), [months, gSetup]);
   // quem escondeu cripto: as fotos do dia tambem saem sem a carteira (so na tela; o historico gravado continua inteiro)
-  const nwShown = useMemo(() => (showCrypto ? nwHist : nwHist.map(withoutCrypto)), [nwHist, showCrypto]);
+  // dia em que a leitura da carteira cripto saiu do comum e voltou no dia seguinte: fica fora das contas e dos graficos (o gravado continua)
+  const { ok: nwShown, picos: nwPicos } = useMemo(() => {
+    if (!showCrypto) return { ok: nwHist.map(withoutCrypto), picos: [] };
+    return separaPicos(nwHist, (h) => (h.byGroup?.cripto ?? 0) + (h.byGroup?.dolar ?? 0));
+  }, [nwHist, showCrypto]);
 
   if (!firebaseConfigured && !demo)
     return <main className="wrap center"><h1>SeuBitico</h1><p className="error">Firebase não configurado: cadastre as variáveis NEXT_PUBLIC_FIREBASE_* na Vercel e faça Redeploy.</p></main>;
@@ -345,7 +350,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
     ...(role === "owner" && !demo && !support ? [{ id: "membros", label: "Membros", icon: <Users size={18} />, onClick: () => setShowAdmin(true) }] : []),
     ...(member && !support ? [{ id: "conta", label: "Minha conta", icon: <UserRound size={18} />, onClick: () => setShowAccount(true) }] : []),
   ];
-  const money: Money = { cfg, fin: finance, wallet: walletOk ? wallet : null, spend, debt, months, setup: gSetup, nwHist: nwShown };
+  const money: Money = { cfg, fin: finance, wallet: walletOk ? wallet : null, spend, debt, months, setup: gSetup, nwHist: nwShown, nwPicos };
   // abre uma parte das financas; anchor = bloco da tela (abre a secao recolhida e desce ate ela quando carregar)
   const openFin = (s: FinSub | "loans" | "recv", open?: string, anchor?: string) => {
     try { localStorage.setItem("finSub", s); if (open) localStorage.setItem(s === "cards" ? "cardImport" : "invOpen", open); } catch { /* sem armazenamento */ }

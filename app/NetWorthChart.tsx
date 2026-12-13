@@ -14,8 +14,9 @@ const RANGES = [
 type RangeId = (typeof RANGES)[number]["id"];
 
 // Evolucao do patrimonio liquido: 1 ponto por dia (foto gravada no Atualizar tudo / agendador) + o valor de agora
-export default function NetWorthChart({ hist: allHist, live, start = null, onStart }: {
-  hist: NetWorthDoc[]; live: NetWorthDoc | null; start?: string | null; onStart?: (d: string | null) => Promise<void>;
+export default function NetWorthChart({ hist: allHist, picos = [], live, start = null, onStart }: {
+  hist: NetWorthDoc[]; picos?: NetWorthDoc[]; // picos: dias fora da linha (leitura da carteira cripto fora do comum)
+  live: NetWorthDoc | null; start?: string | null; onStart?: (d: string | null) => Promise<void>;
 }) {
   // dias antes do comeco escolhido ficam de fora (continuam guardados)
   const hist = start ? allHist.filter((h) => h.day >= start) : allHist;
@@ -165,6 +166,7 @@ export default function NetWorthChart({ hist: allHist, live, start = null, onSta
           <li key={g.key}><i className={`g-${g.key}`} />{g.label} <b>{brl(cur.byGroup[g.key])}</b></li>
         ))}
       </ul>
+      {picos.filter((p) => !start || p.day >= start).map((p) => <p key={p.day} className="small muted">{date(p.t)} ficou fora da linha: a leitura da carteira cripto saiu do comum naquele dia (total de {brl(p.bens)}) e voltou no dia seguinte.</p>)}
       {onStart && (
         <p className="small muted nw-start">
           {start ? <>Mostrando desde {start.slice(8, 10)}/{start.slice(5, 7)}/{start.slice(0, 4)}{hidden > 0 ? ` (${hidden} ${hidden > 1 ? "dias anteriores escondidos" : "dia anterior escondido"})` : ""}. </> : null}

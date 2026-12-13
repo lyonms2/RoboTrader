@@ -6,6 +6,11 @@ import { walletAddresses, walletKey } from "@/lib/addresses";
 import { AllocationBar, HistoryLine, ProtocolBars } from "./WalletCharts";
 import HoldingsCard, { holdings, holdingsSummary } from "./HoldingsCard";
 
+import { useState } from "react";
+import { auth } from "@/lib/firebaseClient";
+import { isReadOnly } from "@/lib/paths";
+import { ask, tell } from "./Dialog";
+import { Button } from "./ui";
 import Note from "./Note";
 const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 2) => `${v > 0 ? "+" : ""}${fmt(v, d)}`;
@@ -65,6 +70,7 @@ export default function WalletCard({ wallet, history, cfg, latest }: {
               {sum.known < sum.count ? ` (${sum.known} de ${sum.count})` : ""}</small></div>
           <div><span>Em dólar</span><b>${fmt(byClass.stable)}</b><small className="muted">{pct(byClass.stable, total)} rendendo / parado</small></div>
         </div>
+        {wallet.salto && <Salto s={wallet.salto} />}
         {notices.length > 0 && (
           <ul className="alerts small">
             {notices.map((n) => <li key={n.text} className={n.level === "info" ? "muted" : n.level}>{n.text}</li>)}
@@ -150,5 +156,26 @@ export default function WalletCard({ wallet, history, cfg, latest }: {
         Fontes: EVM pela Zerion (+ Lighter); Solana pela RPC pública + Jupiter (só tokens na carteira, sem posições DeFi da Solana). Só leitura.
       </Note>
     </>
+  );
+}
+
+// Leitura que pulou para longe: a tela fica com a ultima boa. Mostra o que mudou e deixa aceitar na hora, se foi deposito ou saque
+function Salto({ s }: { s: NonNullable<WalletDoc["salto"]> }) {
+  const [busy, setBusy] = useState(false);
+  const aceitar = async () => {
+    if (!(await ask(`Você movimentou a carteira e o total certo é perto de $${fmt(s.total)}?`))) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/wallet", { method: "POST", headers: { Authorization: `Bearer ${await auth().currentUser!.getIdToken()}`, "Content-Type": "application/json" }, body: JSON.stringify({ aceitar: true }) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch (e) { await tell(`Não atualizou: ${String(e)}`); }
+    setBusy(false);
+  };
+  return (
+    <div className="chk-tip warn-tip small">
+      <p><b>Leitura fora do comum, não usada:</b> o total veio ${fmt(s.total)}, e antes era ${fmt(s.de)}. O site mantém o valor anterior e só troca se continuar assim por 2 horas.</p>
+      {!!s.mudou?.length && <ul>{s.mudou.map((m) => <li key={m.nome}>{m.nome}: de ${fmt(m.de)} para ${fmt(m.para)} (quantidade {fmt(m.qDe, 4)} → {fmt(m.qPara, 4)})</li>)}</ul>}
+      {!isReadOnly() && <Button variant="link" size="sm" disabled={busy} onClick={() => void aceitar()}>{busy ? "Lendo de novo..." : "movimentei a carteira, usar a leitura nova"}</Button>}
+    </div>
   );
 }

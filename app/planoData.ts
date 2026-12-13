@@ -10,7 +10,7 @@ import { budgetAlerts, reviewCount, upcoming } from "./gastosShared";
 import type { NetWorthDoc } from "@/lib/patrimonio";
 import type { Ctx } from "./OverviewBlocks";
 
-export type Money = Ctx & { nwHist: NetWorthDoc[] };
+export type Money = Ctx & { nwHist: NetWorthDoc[]; nwPicos?: NetWorthDoc[] };
 // go/anchor: tela e bloco; open: ficha de investimento. d: data (ordena a agenda)
 export type Aviso = { id: string; who: string; tone: "warn" | "info"; text: string; go: Destino; anchor?: string; open?: string; d?: string; problema?: string;
   // resposta de um toque: vale = entrada de uso restrito; umavez = fora das medias; comum = fica como esta

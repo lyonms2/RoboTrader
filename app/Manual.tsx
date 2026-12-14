@@ -11,16 +11,16 @@ const START: string[] = [
   "Cadastre suas contas e informe o saldo de hoje (botão ＋ → Conta / saldo de hoje).",
   "Importe o extrato do banco do mês (botão ＋ → Importar extrato do banco).",
   "Resolva o que aparecer em \"Para revisar\", no Mês: é o que deixa os números certos.",
-  "Cadastre seus cartões, as compras parceladas e as assinaturas (Patrimônio → Cartões).",
+  "Cadastre seus cartões, as compras parceladas e as assinaturas (Patrimônio → Dívidas → Cartões).",
   "Cadastre as contas de todo mês: aluguel, luz, internet (Mês → Contas do mês → + conta).",
-  "Cadastre investimentos e bens (Patrimônio → Investimentos).",
+  "Cadastre investimentos e bens (Patrimônio → Investimentos e Patrimônio → Bens).",
   "Pronto: o Início mostra o patrimônio e o que vence, e Meu plano mostra como você está e o que corrigir.",
 ];
 
 const TOPICS: { group: string; items: Topic[] }[] = [
   { group: "Contas e lançamentos", items: [
     { title: "Cadastrar uma conta e informar o saldo", steps: [
-      "Toque no botão ＋ e escolha \"Conta / saldo de hoje\" (ou Patrimônio → Contas → \"+ conta\").",
+      "Toque no botão ＋ e escolha \"Conta / saldo de hoje\" (ou Patrimônio → Resumo → \"+ conta\").",
       "Digite o nome da conta (ex.: Conta do salário).",
       "Informe o saldo que aparece no app do banco e o dia desse saldo.",
       "Toque em Salvar.",
@@ -116,24 +116,24 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "A barra mostra quanto já foi e quanto sobra (amarela aos 80%, vermelha quando passa). Para mudar ou remover, toque em \"alterar\" (0 remove).",
     ], tips: ["Conta o que saiu da conta e as compras no cartão feitas no mês, cada uma na sua categoria. O pagamento da fatura não entra: as compras dela já contaram."] },
     { title: "Planejar quanto gastar na fatura de um cartão", steps: [
-      "Em Patrimônio → Cartões, toque no lápis ao lado do cartão (ou em \"alterar\" no Orçamento do Mês).",
+      "Em Patrimônio → Dívidas → Cartões, toque no lápis ao lado do cartão (ou em \"alterar\" no Orçamento do Mês).",
       "Preencha \"Planejado por fatura\" (ex.: R$ 1.500) e salve.",
       "A fatura mostra a barra do planejado e Meu plano avisa: aos 80% em \"Bom saber\", acima de 100% em \"O que corrigir\".",
     ], tips: ["É outro jeito de olhar as mesmas compras: não se soma ao orçamento por categoria."] },
     { title: "Criar uma meta de economia", steps: [
-      "Em Patrimônio → Investimentos, abra \"Metas\" e toque em \"+ nova meta\".",
+      "Em Patrimônio → Resumo, no bloco \"Metas\", toque em \"+ nova meta\".",
       "Dê um nome, diga quanto quer juntar e, se quiser, até quando.",
       "Escolha um cofrinho ou investimento para o progresso andar sozinho, ou informe o valor à mão.",
     ], tips: ["Com prazo, o site mostra quanto guardar por mês para chegar lá."] },
   ] },
   { group: "Cartões e empréstimos", items: [
     { title: "Lançar uma compra no cartão", steps: [
-      "Toque no botão ＋ → \"Compra no cartão\" (ou, em Patrimônio → Cartões, \"Nova compra\").",
+      "Toque no botão ＋ → \"Compra no cartão\" (ou, em Patrimônio → Dívidas → Cartões, \"Nova compra\").",
       "Preencha data, descrição, valor total e o número de parcelas.",
       "Para assinatura (cobra todo mês até cancelar), marque \"Assinatura\" em vez de parcelas.",
     ], tips: ["Embaixo da fatura aparece o melhor dia para comprar: a compra já cai na fatura seguinte."] },
     { title: "Importar a fatura do cartão (PDF, OFX ou CSV)", intro: "O arquivo é lido no seu aparelho: nada é enviado.", steps: [
-      "Em Patrimônio → Cartões, toque em \"Importar fatura\" (ou botão ＋ → Importar fatura do cartão) e escolha o arquivo do banco. PDF com senha: digite a senha, que não fica guardada.",
+      "Em Patrimônio → Dívidas → Cartões, toque em \"Importar fatura\" (ou botão ＋ → Importar fatura do cartão) e escolha o arquivo do banco. PDF com senha: digite a senha, que não fica guardada.",
       "Confira o cartão, o mês e o total que o banco cobra. O selo verde diz que a soma das linhas é igual ao total.",
       "Responda o que coincide com o que você já tinha: compra lançada, parcela, assinatura ou algo que não veio. A resposta provável já vem marcada.",
       "Confira as categorias das novas e toque em \"Importar fatura\".",
@@ -149,21 +149,21 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "\"Copiar relato do erro\" gera um texto só com a forma das linhas, sem valores, nomes nem datas, para você enviar ao suporte.",
     ] },
     { title: "Desfazer uma importação de fatura", steps: [
-      "Em Patrimônio → Cartões, abra a fatura importada e toque em \"desfazer a importação\".",
+      "Em Patrimônio → Dívidas → Cartões, abra a fatura importada e toque em \"desfazer a importação\".",
       "Saem os lançamentos que entraram, e o que foi ligado, mudado ou apagado volta a ser como era.",
     ], tips: ["Vale para a última importação de cada cartão."] },
     { title: "Pagar a fatura", steps: [
-      "Em Patrimônio → Cartões, escolha o cartão e toque em \"Pagar fatura\".",
+      "Em Patrimônio → Dívidas → Cartões, escolha o cartão e toque em \"Pagar fatura\".",
       "Informe o valor, a data e a conta. Se o pagamento já está no extrato importado, escolha \"não lançar saída\".",
     ] },
     { title: "Cadastrar e pagar um empréstimo", steps: [
-      "Em Patrimônio → Empréstimos, toque em \"+ empréstimo\" e informe parcela, quantidade, primeiro mês e dia.",
+      "Em Patrimônio → Dívidas → Empréstimos, toque em \"+ empréstimo\" e informe parcela, quantidade, primeiro mês e dia.",
       "Toque no empréstimo para ver as parcelas. Use \"Pagar parcela\" ou \"Adiantar parcelas\".",
     ] },
   ] },
   { group: "A receber", items: [
     { title: "Alguém me deve em parcelas", steps: [
-      "Em Patrimônio → A receber, toque em \"+ a receber\".",
+      "Em Patrimônio → Dívidas → A receber, toque em \"+ a receber\".",
       "Escolha \"Emprestei dinheiro\" ou \"Vendi / prestei serviço\" e informe as parcelas.",
       "Quando a pessoa pagar, o Pix com o nome dela é reconhecido sozinho; ou toque em \"Recebi\".",
     ] },
@@ -188,7 +188,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Diferença grande quase sempre é um movimento que não está ligado ao cofrinho: ligue o lançamento no Mês (categoria Investimento, com o destino).",
     ], tips: ["Meu plano lembra de conferir (em \"Arrumar os dados\") quando passa de 30 dias da última conferência."] },
     { title: "Alocação alvo: organizar os aportes", steps: [
-      "Em Patrimônio → Investimentos (ou Mais → Alocação alvo), toque em \"Definir alvo\" e escolha a % de cada classe: renda fixa, ações, FIIs... A soma precisa dar 100%.",
+      "Em Patrimônio → Investimentos → Estratégia (ou Mais → Alocação alvo), toque em \"Definir alvo\" e escolha a % de cada classe: renda fixa, ações, FIIs... A soma precisa dar 100%.",
       "\"Preencher com a carteira de hoje\" copia as % atuais como ponto de partida; ajuste do seu jeito. O site não sugere números.",
       "A reserva de emergência vem antes e fica fora das %: escolha a meta em meses de gasto.",
       "Na rosca, o anel de fora é o alvo e o de dentro é a carteira. Cada classe mostra quanto falta (ou quanto passou) do alvo.",
@@ -197,10 +197,10 @@ const TOPICS: { group: string; items: Topic[] }[] = [
     { title: "Comparar seus investimentos com o CDI", steps: [
       "Em Patrimônio → Investimentos, toque no Tesouro ou na ação.",
       "Informe o preço médio e a data da compra e salve.",
-      "O bloco \"Comparação com o CDI\" mostra quanto rendeu (com proventos) e quanto o mesmo dinheiro teria rendido a 100% do CDI.",
+      "Em Carteira, abra \"Comparação com o CDI\": mostra quanto rendeu (com proventos) e quanto o mesmo dinheiro teria rendido a 100% do CDI.",
     ], tips: ["Comprou em várias datas? Use a data da primeira compra: a comparação fica aproximada. Menos de 3 meses diz pouco."] },
     { title: "Dividendos: quanto você recebe e de onde vem", steps: [
-      "Em Patrimônio → Investimentos, o bloco \"Dividendos\" mostra o que caiu em 12 meses, a média por mês e quanto isso cobre do seu gasto.",
+      "Em Patrimônio → Investimentos → Dividendos, o site mostra o que caiu em 12 meses, a média por mês e quanto isso cobre do seu gasto.",
       "Com o extrato da B3, vale o que caiu de verdade. Sem ele, o site estima pela data ex (o primeiro dia em que quem compra já não recebe) e precisa da data da compra.",
       "Toque num mês para ver o valor e num papel para ver cada pagamento. \"De onde vem a renda\" mostra quanto depende de cada empresa ou tipo.",
       "Vendeu o papel? O que ele pagou nos últimos 12 meses continua no total, mas fora dos percentuais.",
@@ -218,12 +218,12 @@ const TOPICS: { group: string; items: Topic[] }[] = [
     ], tips: ["A régua é a sua conta, não preço justo nem recomendação de investimento. Para imposto com valores grandes, confirme com um contador."] },
     { title: "Importar o extrato da B3", steps: [
       "Na Área do Investidor da B3, em Extratos, baixe em Excel a Movimentação (desde a primeira compra, se puder) e a Posição de hoje.",
-      "Em Patrimônio → Investimentos, no bloco Dividendos, toque em \"Importar extrato\" e escolha os arquivos juntos.",
+      "Em Patrimônio → Investimentos → Dividendos, toque em \"Importar extrato\" e escolha os arquivos juntos.",
       "Responda o que for diferente do que você cadastrou e confira a prova: a quantidade calculada precisa bater com a sua posição na B3.",
-      "Importe. Reimportar o mesmo período não duplica, e \"desfazer a importação\" fica no próprio bloco Dividendos.",
+      "Importe. Reimportar o mesmo período não duplica, e \"desfazer a importação\" fica na própria parte Dividendos.",
     ], tips: ["O arquivo é lido no seu aparelho e não é enviado: só os movimentos que você importar ficam na sua conta.", "A leitura está em teste: o que o site não entende aparece na tela e fica de fora."] },
     { title: "Cadastrar bens (imóvel, veículo)", steps: [
-      "Em Patrimônio → Investimentos, abra \"Imóveis e veículos\" e toque em \"+ novo bem\".",
+      "Em Patrimônio → Bens, toque em \"Imóvel ou veículo\".",
       "Informe o valor estimado e, se quiser, quanto valoriza ou deprecia por ano.",
     ] },
   ] },
@@ -290,7 +290,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "O site esconde a carteira, as cotações, as categorias de compra e venda de cripto e esta parte da Ajuda. Dá para ligar de novo quando quiser.",
     ] },
     { title: "Exportar meus dados (backup)", steps: [
-      "Em Patrimônio → Contas, no fim da página (\"Seus dados\"), ou em \"Minha conta\" (membros).",
+      "Em Patrimônio → Resumo, no fim da página (\"Seus dados\"), ou em \"Minha conta\" (membros).",
       "\"Exportar tudo\" baixa um arquivo com tudo o que você lançou: guarde como backup.",
       "\"Lançamentos em planilha\" baixa um CSV que abre em qualquer planilha.",
     ], tips: ["O arquivo inclui os endereços públicos das carteiras: guarde num lugar seu e não compartilhe."] },

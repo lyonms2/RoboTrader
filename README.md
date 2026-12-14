@@ -108,7 +108,7 @@ Ferramenta educacional. **Não é recomendação de investimento.**
 
 ## Ações perenes (só o dono)
 
-Bloco em Patrimônio → Investimentos com um filtro de regra fixa (pouca oscilação e proventos constantes): quanto cada ação pagou, o motivo de cada corte e o teste contra CDI e Ibovespa.
+Bloco em Patrimônio → Investimentos → Estratégia com um filtro de regra fixa (pouca oscilação e proventos constantes): quanto cada ação pagou, o motivo de cada corte e o teste contra CDI e Ibovespa.
 
 A lista é gerada toda semana pelo GitHub Actions (`.github/workflows/acoes-perenes.yml`) com os scripts abaixo e enviada para `/api/perenes` com o mesmo `CRON_SECRET` do recálculo.
 Ela fica só em `config/perenes`, no banco do dono: não entra no repositório, no log nem no cache, que são públicos. É o resultado de um filtro, não recomendação.

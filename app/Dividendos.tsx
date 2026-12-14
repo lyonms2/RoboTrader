@@ -9,7 +9,7 @@ import { LIMITE_MES, concentracao, maiorMes, minhaRenda, regua, type LinhaRenda 
 import type { FinItem, FinanceDoc } from "@/lib/types";
 import { ExtratoInfo } from "./ExtratoB3";
 import Note from "./Note";
-import { Button, Card, EmptyState, Section, Sheet, brl, fmt } from "./ui";
+import { Button, Card, EmptyState, Fold, Section, Sheet, brl, fmt } from "./ui";
 
 const dBR = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const pct = (v: number, d = 1) => `${fmt(v * 100, d)}%`;
@@ -99,8 +99,6 @@ export default function Dividendos({ rows, fin, dados, items, gasto, onImportar,
         </Card>
       </div>
 
-      <Regua linhas={r.linhas} fin={fin} />
-
       <div className="dv-lista">
         <div className="dv-cab" aria-hidden="true"><span>Papel</span><span>Recebeu</span><span>Sobre o que pagou</span><span>Sobre o preço de hoje</span><span>Situação</span></div>
         {pago.map((x) => (
@@ -113,6 +111,7 @@ export default function Dividendos({ rows, fin, dados, items, gasto, onImportar,
           </button>
         ))}
       </div>
+      <Regua linhas={r.linhas} fin={fin} />
       <Note>
         Com extrato da B3, vale o que caiu na conta, na data em que caiu (JCP já com imposto). Sem extrato, o site estima pela data ex, o primeiro dia em
         que quem compra já não recebe, com a quantidade de hoje. Amortização devolve o seu próprio dinheiro e fica fora{r.amort > 0 ? ` (${brl(r.amort)} em 12 meses)` : ""}.
@@ -222,9 +221,8 @@ function Regua({ linhas, fin }: { linhas: LinhaRenda[]; fin: FinanceDoc | null }
   const papeis = linhas.filter((l) => l.itens.length && l.tipo !== "etf" && fin?.quotes?.[l.tk]).map((l) => ({ l, g: regua(fin!.quotes[l.tk].divs, l.preco, taxa) }));
   const im = maiorMes(linhas);
   return (
-    <div className="dv-cols">
-      {papeis.length > 0 && <Card>
-        <div className="dv-h"><h3>Minha régua</h3></div>
+    <>
+      {papeis.length > 0 && <Fold title="Minha régua" meta={`${pct(taxa, 0)} ao ano`}><Card>
         <b className="dv-q">Quero receber por ano, no mínimo</b>
         <div className="dv-abas" role="group" aria-label="Taxa por ano">
           {TAXAS.map((x) => <button key={x} type="button" aria-pressed={taxa === x} onClick={() => setTaxa(x)}>{pct(x, 0)}</button>)}
@@ -237,9 +235,8 @@ function Regua({ linhas, fin }: { linhas: LinhaRenda[]; fin: FinanceDoc | null }
         ))}</div>
         <p className="dv-obs">É a conta da sua régua: o preço até o qual a mediana por cota dos últimos 5 anos daria {pct(taxa, 0)} ao ano. A mediana deixa de lado um ano fora do padrão.
           O passado não garante o próximo pagamento, e isto não é preço justo nem recomendação.</p>
-      </Card>}
-      <Card>
-        <div className="dv-h"><h3>Imposto</h3></div>
+      </Card></Fold>}
+      <Fold title="Imposto" meta={im?.passou ? "passou do limite num mês" : "abaixo do limite"}><Card>
         <div className="b3-lista">
           <div><span>Maior valor de uma empresa num mês, em 12 meses</span><b>{im ? brl(im.v) : "-"}</b></div>
           {im && <div><span>Quando</span><b>{linhas.filter((x) => x.tk.startsWith(im.raiz)).map((x) => x.tk).join(" e ")} · {mesNome(im.mes, true)} de {im.mes.slice(0, 4)}</b></div>}
@@ -248,8 +245,8 @@ function Regua({ linhas, fin }: { linhas: LinhaRenda[]; fin: FinanceDoc | null }
           : <p className="dv-obs">Dividendos de uma mesma empresa acima de {brl(LIMITE_MES)} no mês têm 10% retidos na fonte, sobre o total. {im ? "Você ficou abaixo disso em todos os meses." : ""}</p>}
         <p className="dv-obs">Lei 15.270/2025, desde janeiro de 2026, para pessoa física. Conta só dividendo de ação; JCP e rendimento de FII têm regras próprias.
           Quem recebe mais de R$ 600 mil por ano entra também no imposto mínimo anual. Para valores grandes, confirme com um contador.</p>
-      </Card>
-    </div>
+      </Card></Fold>
+    </>
   );
 }
 

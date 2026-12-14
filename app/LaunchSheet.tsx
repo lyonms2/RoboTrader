@@ -63,11 +63,11 @@ export default function LaunchSheet({ open, onClose, months, setup, invest, onCa
             <QuickAdd key={`${pick}-${n}`} preset={pick === "transf" ? "transfer" : pick} months={months} setup={setup} invest={invest} defaultDate={todayBR()} />}
           {pick === "cartao" && (setup.cards.length
             ? <QuickAdd key={`cartao-${n}`} mode="cartao" months={months} setup={setup} invest={invest} defaultDate={todayBR()} />
-            : <p className="muted small">Cadastre um cartão primeiro, em Patrimônio &gt; Cartões.{onCards && <> <Button variant="link" onClick={() => { close(); onCards(); }}>ir para Cartões</Button></>}</p>)}
+            : <p className="muted small">Cadastre um cartão primeiro, em Patrimônio &gt; Dívidas &gt; Cartões.{onCards && <> <Button variant="link" onClick={() => { close(); onCards(); }}>ir para Cartões</Button></>}</p>)}
           {pick === "import" && <ImportPanel months={months} setup={setup} invest={invest} onDone={close} onFatura={(x) => { setFat(x); go("fatura"); }} />}
           {pick === "fatura" && (setup.cards.length
             ? <FaturaImport key={fat?.nome ?? "novo"} months={months} setup={setup} inicial={fat ?? undefined} onDone={(r) => { setPick(null); setFat(null); onClose(); if (r) void tell(r.texto); }} />
-            : <p className="muted small">Cadastre um cartão primeiro, em Patrimônio &gt; Cartões.{onCards && <> <Button variant="link" onClick={() => { close(); onCards(); }}>ir para Cartões</Button></>}</p>)}
+            : <p className="muted small">Cadastre um cartão primeiro, em Patrimônio &gt; Dívidas &gt; Cartões.{onCards && <> <Button variant="link" onClick={() => { close(); onCards(); }}>ir para Cartões</Button></>}</p>)}
           {pick === "pagar" && <>
             <Segmented label="Repete?" value={once ? "uma" : "mes"} onChange={(v) => setOnce(v === "uma")}
               options={[{ id: "mes", label: "Todo mês" }, { id: "uma", label: "Uma vez só" }]} />

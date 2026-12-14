@@ -1,6 +1,6 @@
 "use client";
 import { doc, setDoc } from "firebase/firestore";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { db } from "@/lib/firebaseClient";
 import { P } from "@/lib/paths";
 import { GROUPS, compareCdi, dayBR, financeSummary, fotoDoSaldo, impliedCdiPct, irRate, tesouroOptions, type FinGroup, type FinRow, type Flow } from "@/lib/financeMath";
@@ -26,7 +26,8 @@ import { Bitcoin, CalendarClock, CreditCard, House, Landmark, PiggyBank, Plus, R
 const isMemberBase = () => P("").startsWith("users/");
 // Resumo = ver como esta; Lancamentos = unico lugar onde o dinheiro se move; Contas e bens = unico lugar com saldos e cadastros
 // O resumo (patrimonio, mes, proximos pagamentos, evolucao) fica na Visao geral
-export type Sub = "lanc" | "invest" | "cards" | "loans" | "recv" | "bens" | "compras";
+// bens = Resumo do Patrimonio (nome antigo, guardado nos aparelhos); imoveis = Bens
+export type Sub = "lanc" | "invest" | "cards" | "loans" | "recv" | "bens" | "imoveis" | "compras";
 const OLD_SUB: Record<string, Sub> = { gastos: "lanc", dividas: "bens", resumo: "lanc" };
 
 const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -51,9 +52,21 @@ const KINDS: { key: FinKind; label: string; hint: string }[] = [
 
 // Aba Financas: tudo num lugar so (cripto das carteiras + reserva, Tesouro, acoes/FIIs e outros), em reais
 export type FinView = "mes" | "patrimonio" | "compras";
-const PAT_SUBS: { id: Sub; label: string }[] = [
-  { id: "bens", label: "Contas" }, { id: "invest", label: "Investimentos" }, { id: "cards", label: "Cartões" }, { id: "loans", label: "Empréstimos" }, { id: "recv", label: "A receber" },
+// quatro partes; Dividas junta cartoes, emprestimos e a receber
+const PAT_SUBS: { id: Sub; label: string; has?: Sub[] }[] = [
+  { id: "bens", label: "Resumo" }, { id: "invest", label: "Investimentos" }, { id: "imoveis", label: "Bens" }, { id: "cards", label: "Dívidas", has: ["cards", "loans", "recv"] },
 ];
+const DIV_SUBS: { id: Sub; label: string }[] = [{ id: "cards", label: "Cartões" }, { id: "loans", label: "Empréstimos" }, { id: "recv", label: "A receber" }];
+type InvSub = "cart" | "dv" | "est";
+const INV_SUBS: { id: InvSub; label: string }[] = [{ id: "cart", label: "Carteira" }, { id: "dv", label: "Dividendos" }, { id: "est", label: "Estratégia" }];
+const daAba = (x: { id: Sub; has?: Sub[] }, v: Sub) => x.id === v || !!x.has?.includes(v);
+function SubTabs<T extends string>({ label, items, value, onChange }: { label: string; items: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="pat-sub" role="tablist" aria-label={label}>
+      {items.map((x) => <button key={x.id} type="button" role="tab" aria-selected={value === x.id} onClick={() => onChange(x.id)}>{x.label}</button>)}
+    </div>
+  );
+}
 export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spend, debt, months, setup, view, onView, dono }: {
   dono?: boolean; // so o dono, na propria conta: filtro de acoes perenes
   cfg: AppConfig; fin: FinanceDoc | null; wallet: WalletDoc | null; onChanged: () => void; onQuotes?: () => Promise<void>;
@@ -67,14 +80,14 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
     try {
       const raw = localStorage.getItem("finSub") ?? "";
       const v = (OLD_SUB[raw] ?? raw) as Sub;
-      return PAT_SUBS.some((x) => x.id === v) ? v : "bens";
+      return PAT_SUBS.some((x) => daAba(x, v)) ? v : "bens";
     } catch {
       return "bens";
     }
   });
   const sub: Sub = view === "mes" ? "lanc" : view === "compras" ? "compras" : patSub;
   const setSub = (v: Sub) => {
-    if (PAT_SUBS.some((x) => x.id === v)) {
+    if (PAT_SUBS.some((x) => daAba(x, v))) {
       setSubState(v);
       try { localStorage.setItem("finSub", v); } catch { /* sem armazenamento */ }
       if (view !== "patrimonio") onView("patrimonio");
@@ -84,11 +97,12 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
     }
     window.scrollTo({ top: 0 });
   };
+  const [invSub, setInvSub] = useState<InvSub>("cart");
   // atalho "Alocacao alvo" (Mais): abre Investimentos e desce ate o bloco
   useEffect(() => {
     const go = () => {
       try { localStorage.removeItem("gotoAlloc"); } catch { /* sem armazenamento */ }
-      setSubState("invest");
+      setSubState("invest"); setInvSub("est");
       // a tela de Investimentos pode ainda estar carregando: tenta por ate ~3 s
       let n = 0;
       const tryScroll = () => { const el = document.getElementById("alocacao"); if (el) el.scrollIntoView({ block: "start" }); else if (n++ < 20) setTimeout(tryScroll, 150); };
@@ -107,12 +121,12 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
     try { const id = localStorage.getItem("invOpen"); if (id) { localStorage.removeItem("invOpen"); return id; } } catch { /* sem armazenamento */ }
     return undefined;
   });
-  const [bemEdit, setBemEdit] = useState<string | null | undefined>(undefined); // bens tambem se cadastram em Investimentos
+  const [bemEdit, setBemEdit] = useState<string | null | undefined>(undefined); // folha de cadastro dos bens
   // cartao e emprestimo se lancam em Cartoes e emprestimos; investimento em Investimentos; o resto em Lancamentos
   const goEdit = (type: EntryType | "card" | "loan", id: string | null) => {
     if (type === "card" || type === "loan") { setCardsEntry({ type, id }); setSub(type === "card" ? "cards" : "loans"); return; }
     if (type === "inv") { setInvEdit(id); setSub("invest"); return; }
-    if (type === "bem") { setBemEdit(id); setSub("invest"); return; }
+    if (type === "bem") { setBemEdit(id); setSub("imoveis"); return; }
     setEntry({ type, id });
   };
   const items = cfg.finance ?? [];
@@ -184,16 +198,17 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
       </div>
     </div>
     <div className="pat-tabs" role="tablist" aria-label="Partes do patrimônio">
-      {PAT_SUBS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={patSub === x.id} className={patSub === x.id ? "pat-tab on" : "pat-tab"} onClick={() => setSub(x.id)}>{x.label}</button>)}
+      {PAT_SUBS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={daAba(x, patSub)} className={daAba(x, patSub) ? "pat-tab on" : "pat-tab"} onClick={() => setSub(x.id)}>{x.label}</button>)}
     </div>
   </>);
   const entrySheet = <EntrySheet entry={entry} onClose={() => setEntry(null)} months={months} setup={setup} />;
   if (sub === "compras") return <>{nav}<ShoppingList months={months} setup={setup} ipca12m={fin?.ipca12m ?? null} />{entrySheet}</>;
-  if (sub === "cards" || sub === "loans" || sub === "recv") return <>{nav}<CardsLoans key={sub} part={sub} months={months} setup={setup} invest={items} entry={cardsEntry} setEntry={setCardsEntry} />{entrySheet}</>;
+  if (sub === "cards" || sub === "loans" || sub === "recv") return <>{nav}<SubTabs label="Partes das dívidas" items={DIV_SUBS} value={sub as Sub} onChange={setSub} /><CardsLoans key={sub} part={sub} months={months} setup={setup} invest={items} entry={cardsEntry} setEntry={setCardsEntry} />{entrySheet}</>;
+  if (sub === "imoveis") return <>{nav}<BensPart items={items} rows={bemRows} fin={fin} edit={bemEdit} setEdit={setBemEdit} total={s.bens} onSave={upsert} onRemove={remove} />{entrySheet}</>;
   if (sub === "invest") return (
-    <>{nav}<InvestPart items={items} rows={rows} fin={fin} months={months} reserve={s.reserve} reserveMonths={s.reserveMonths}
+    <>{nav}<SubTabs label="Partes dos investimentos" items={INV_SUBS} value={invSub} onChange={setInvSub} /><InvestPart part={invSub} items={items} rows={rows} fin={fin} months={months} reserve={s.reserve} reserveMonths={s.reserveMonths}
       dono={dono} setup={setup} onQuotes={onQuotes} onCheck={saveItem} onExtrato={onChanged} gasto={spend?.value ?? cfg.monthlyCost ?? null}
-      alloc={<Allocation byGroup={s.byGroup} reserve={s.reserve} monthlySpend={spend?.value ?? cfg.monthlyCost ?? null} target={cfg.target} reservaMeses={setup.plan?.reservaMeses} showCrypto={showCrypto} onSave={saveTarget} />} edit={invEdit} setEdit={setInvEdit} bemEdit={bemEdit} setBemEdit={setBemEdit} bensTotal={s.bens} onSave={upsert} onRemove={remove} onLanc={() => setSub("lanc")} />{entrySheet}</>
+      alloc={<Allocation byGroup={s.byGroup} reserve={s.reserve} monthlySpend={spend?.value ?? cfg.monthlyCost ?? null} target={cfg.target} reservaMeses={setup.plan?.reservaMeses} showCrypto={showCrypto} onSave={saveTarget} />} edit={invEdit} setEdit={setInvEdit} onSave={upsert} onRemove={remove} onLanc={() => setSub("lanc")} />{entrySheet}</>
   );
   if (sub === "lanc") return <>{nav}<GastosCard months={months} setup={setup} invest={items} onBens={() => setSub("bens")} onCard={(id) => goEdit("card", id)} onFixo={(id, kind) => setEntry({ type: kind, id })}
     onCardBuy={(id, d) => { setCardsEntry({ type: "compra", id, d }); setSub("cards"); }} />{entrySheet}</>;
@@ -202,32 +217,42 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
     <>
       {nav}
       {sub === "bens" && <div className="pat-part">
-      <Section title="Contas">
-        <UiCard><AccountsPanel months={months} setup={setup} m={mon.m} onEdit={(id) => goEdit("conta", id)} /></UiCard>
-      </Section>
-
-      {/* o resto do patrimonio: so atalhos (cada coisa se cadastra num lugar so) */}
-      <Section title="O resto do patrimônio">
-        <List>
-          <ListRow icon={<PiggyBank size={18} />} iconTone="pos" title="Investimentos" sub={invMonthly > 0 ? `rende ~${brl(invMonthly)} por mês` : `${invRows.length} ${invRows.length === 1 ? "cadastrado" : "cadastrados"}`}
-            value={brl(invTot)} onClick={() => setSub("invest")} />
-          <ListRow icon={<House size={18} />} iconTone="info" title="Imóveis e veículos" sub={bemRows.length ? bemRows.map((r) => r.item.name).join(", ") : "nenhum cadastrado"}
-            value={bemRows.length ? brl(s.bens) : undefined} onClick={() => (bemRows.length ? setSub("invest") : goEdit("bem", null))} />
-          {crypto > 0 && <ListRow icon={<Bitcoin size={18} />} iconTone="brand" title="Cripto" sub="carteiras (em Mais > Cripto)" value={brl(crypto)} />}
-          <ListRow icon={<UserRound size={18} />} iconTone="pos" title="A receber" sub={(setup.recvs ?? []).length ? `${(setup.recvs ?? []).length} ${(setup.recvs ?? []).length === 1 ? "cadastrado" : "cadastrados"}` : "ninguém te deve"}
-            value={debt.recv > 0 ? brl(debt.recv) : undefined} onClick={() => setSub("recv")} />
-          <ListRow icon={<CreditCard size={18} />} iconTone="neg" title="Cartões" sub="faturas a pagar e parcelas futuras" value={debt.cards > 0 ? <span className="neg">−{brl(debt.cards)}</span> : undefined} onClick={() => setSub("cards")} />
-          <ListRow icon={<Landmark size={18} />} iconTone="neg" title="Empréstimos" sub="saldo devedor" value={debt.loans > 0 ? <span className="neg">−{brl(debt.loans)}</span> : undefined} onClick={() => setSub("loans")} />
-          <ListRow icon={<CalendarClock size={18} />} iconTone="warn" title="Contas a pagar e entradas fixas" sub="ficam em Mês > Contas do mês" onClick={() => setSub("lanc")} />
-        </List>
-      </Section>
-
       <Section title="Onde está o dinheiro">
         <UiCard>
           <FinBar byGroup={s.byGroup} />
           <p className="mes-line">A conta completa (o que você tem − o que deve) fica no &quot;i&quot; do topo.</p>
         </UiCard>
       </Section>
+
+      <div className="pat-2col">
+        <div>
+          <Section title="Contas">
+            <UiCard><AccountsPanel months={months} setup={setup} m={mon.m} onEdit={(id) => goEdit("conta", id)} /></UiCard>
+          </Section>
+          <GoalsCard setup={setup} rows={rows} />
+        </div>
+        {/* so atalhos: cada coisa se cadastra num lugar so */}
+        <div>
+          <Section title="O que você tem">
+            <List>
+              <ListRow icon={<PiggyBank size={18} />} iconTone="pos" title="Investimentos" sub={invMonthly > 0 ? `rende ~${brl(invMonthly)} por mês` : `${invRows.length} ${invRows.length === 1 ? "cadastrado" : "cadastrados"}`}
+                value={brl(invTot)} onClick={() => setSub("invest")} />
+              <ListRow icon={<House size={18} />} iconTone="info" title="Imóveis e veículos" sub={bemRows.length ? bemRows.map((r) => r.item.name).join(", ") : "nenhum cadastrado"}
+                value={bemRows.length ? brl(s.bens) : undefined} onClick={() => (bemRows.length ? setSub("imoveis") : goEdit("bem", null))} />
+              {crypto > 0 && <ListRow icon={<Bitcoin size={18} />} iconTone="brand" title="Cripto" sub="carteiras (em Mais > Cripto)" value={brl(crypto)} />}
+              <ListRow icon={<UserRound size={18} />} iconTone="pos" title="A receber" sub={(setup.recvs ?? []).length ? `${(setup.recvs ?? []).length} ${(setup.recvs ?? []).length === 1 ? "cadastrado" : "cadastrados"}` : "ninguém te deve"}
+                value={debt.recv > 0 ? brl(debt.recv) : undefined} onClick={() => setSub("recv")} />
+            </List>
+          </Section>
+          <Section title="O que você deve">
+            <List>
+          <ListRow icon={<CreditCard size={18} />} iconTone="neg" title="Cartões" sub="faturas a pagar e parcelas futuras" value={debt.cards > 0 ? <span className="neg">−{brl(debt.cards)}</span> : undefined} onClick={() => setSub("cards")} />
+          <ListRow icon={<Landmark size={18} />} iconTone="neg" title="Empréstimos" sub="saldo devedor" value={debt.loans > 0 ? <span className="neg">−{brl(debt.loans)}</span> : undefined} onClick={() => setSub("loans")} />
+          <ListRow icon={<CalendarClock size={18} />} iconTone="warn" title="Contas a pagar e entradas fixas" sub="ficam em Mês > Contas do mês" onClick={() => setSub("lanc")} />
+            </List>
+          </Section>
+        </div>
+      </div>
 
       <Fold title="Seus dados">
         <UiCard><ExportData owner={!isMemberBase()} /></UiCard>
@@ -239,22 +264,16 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
 }
 
 // ---------- sub-aba Investimentos: cadastro, carteira, aportes/resgates e proventos ----------
-function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, onQuotes, onCheck, onExtrato, gasto, alloc, edit, setEdit, bemEdit, setBemEdit, bensTotal, onSave, onRemove, onLanc, dono }: {
+function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, onQuotes, onCheck, onExtrato, gasto, alloc, edit, setEdit, onSave, onRemove, onLanc, dono, part }: {
+  part: InvSub;
   dono?: boolean;
   items: FinItem[]; rows: FinRow[]; fin: FinanceDoc | null; months: Record<string, MonthDoc>;
   setup: GastosSetup; reserve: number; reserveMonths: number | null; onQuotes?: () => Promise<void>; onCheck: (it: FinItem) => Promise<void>; onExtrato: () => void; gasto: number | null; alloc: React.ReactNode;
   edit: string | null | undefined; setEdit: (id: string | null | undefined) => void;
-  bemEdit: string | null | undefined; setBemEdit: (id: string | null | undefined) => void; bensTotal: number;
   onSave: (it: FinItem) => void; onRemove: (it: FinItem) => void; onLanc: () => void;
 }) {
   const provs = useProventos();
   const [b3, setB3] = useState(false);
-  const panel = useRef<HTMLElement>(null);
-  useEffect(() => { if (edit !== undefined) panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [edit]);
-  const bemPanel = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (bemEdit !== undefined) bemPanel.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [bemEdit]);
-  const bens = rows.filter((r) => r.item.kind === "bem");
-  const curBem = bemEdit ? items.find((i) => i.id === bemEdit) ?? null : null;
   const [allMoves, setAllMoves] = useState(false);
   const [qBusy, setQBusy] = useState(false);
   const inv = rows.filter((r) => r.item.kind !== "bem");
@@ -286,6 +305,9 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
   };
   return (
     <div className="pat-part">
+      {part === "est" && <>{alloc}{dono && <Perenes meus={rows.map((r) => r.item.ticker ?? "").filter(Boolean)} />}</>}
+      {part === "dv" && <Dividendos rows={rows} fin={fin} dados={provs} items={items} gasto={gasto} onImportar={() => setB3(true)} onEdit={setEdit} />}
+      {part === "cart" && <>
       <div className="pat-inv-acts">
         <Button variant="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setEdit(null)}>Investimento</Button>
         {onQuotes && <Button size="sm" icon={<RefreshCw size={15} aria-hidden="true" />} disabled={qBusy} title="Ações, FIIs, Tesouro, CDI, IPCA e dólar"
@@ -299,8 +321,6 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
         <Stat label="Reserva" value={<Money value={reserve} size="md" />} hint={reserveMonths !== null ? `${fmt(reserveMonths, 1)} meses de gastos` : "marque \"reserva\" no investimento"} />
         <Stat label="Guardou em 12 meses" value={moves.length ? <Money value={put - took} size="md" tone="auto" signed /> : "-"} hint={moves.length ? `aplicou ${brl(put)}` : "aportes do extrato"} />
       </Stats>
-
-      {alloc}
 
       <Section title="Sua carteira" action={<span>{brl(total)}</span>}
         info={<>Automático: cotação e proventos, preço do Tesouro (1 vez por dia), CDI, IPCA e dólar (Banco Central). À mão: quantidades, saldo do cofrinho e
@@ -329,18 +349,6 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
         }) : <UiCard><EmptyState title="Nenhum investimento" text="Cofrinho, Tesouro, ações, FIIs ou outros: cadastre e o site acompanha o rendimento."
           action={<Button variant="primary" icon={<Plus size={18} aria-hidden="true" />} onClick={() => setEdit(null)}>Cadastrar investimento</Button>} /></UiCard>}
       </Section>
-
-      <Sheet open={edit !== undefined} onClose={() => setEdit(undefined)} title={cur ? `Alterar ${cur.name}` : "Novo investimento"} width={640}>
-        {edit !== undefined && <div className="ls-form">
-          {cur?.kind === "caixa" && <CheckBank item={cur} row={rows.find((r) => r.item.id === cur.id)} fin={fin} flows={invFlows[cur.id] ?? []} months={months} onCheck={onCheck} />}
-          <ItemForm key={`${edit ?? "novo"}-${cur?.balanceAt ?? ""}-${cur?.cdiPct ?? ""}`} initial={cur} fin={fin} onSave={onSave} onCancel={() => setEdit(undefined)} />
-          {cur && <Button variant="danger" size="sm" className="pay-remove" onClick={() => onRemove(cur)}>Remover este investimento</Button>}
-        </div>}
-      </Sheet>
-
-      <Sheet open={b3} onClose={() => setB3(false)} title="Importar extrato da B3" width={640}>
-        {b3 && <ExtratoB3 dados={provs} items={items} onDone={(t) => { setB3(false); if (t) { void tell(t); onExtrato(); } }} />}
-      </Sheet>
 
       <CdiCard rows={rows} fin={fin} />
 
@@ -400,23 +408,37 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
       </section>
       </Fold>
 
-      <Dividendos rows={rows} fin={fin} dados={provs} items={items} gasto={gasto} onImportar={() => setB3(true)} onEdit={setEdit} />
-      {dono && <Perenes meus={rows.map((r) => r.item.ticker ?? "").filter(Boolean)} />}
+      </>}
 
-      <Fold id="metas" title="Metas" count={(setup.goals ?? []).length || undefined} countTone="neutral"><GoalsCard setup={setup} rows={rows} /></Fold>
+      <Sheet open={edit !== undefined} onClose={() => setEdit(undefined)} title={cur ? `Alterar ${cur.name}` : "Novo investimento"} width={640}>
+        {edit !== undefined && <div className="ls-form">
+          {cur?.kind === "caixa" && <CheckBank item={cur} row={rows.find((r) => r.item.id === cur.id)} fin={fin} flows={invFlows[cur.id] ?? []} months={months} onCheck={onCheck} />}
+          <ItemForm key={`${edit ?? "novo"}-${cur?.balanceAt ?? ""}-${cur?.cdiPct ?? ""}`} initial={cur} fin={fin} onSave={onSave} onCancel={() => setEdit(undefined)} />
+          {cur && <Button variant="danger" size="sm" className="pay-remove" onClick={() => onRemove(cur)}>Remover este investimento</Button>}
+        </div>}
+      </Sheet>
 
-      <Fold title="Imóveis e veículos" meta={bens.length ? brl(bensTotal) : "nenhum"} defaultOpen={bemEdit !== undefined || bens.length > 0}>
-      <section className="card">
-        <div className="card-head"><h2>Bens</h2><span className="muted small"><b>{brl(bensTotal)}</b><button className="ghost small-btn" onClick={() => setBemEdit(null)}>+ novo bem</button></span></div>
-        <Sheet open={bemEdit !== undefined} onClose={() => setBemEdit(undefined)} title={curBem ? `Alterar ${curBem.name}` : "Novo bem"} width={640}>
-          {bemEdit !== undefined && <div className="ls-form" ref={bemPanel}>
-            <ItemForm key={bemEdit ?? "novo-bem"} only="bem" initial={curBem} fin={fin} onSave={onSave} onCancel={() => setBemEdit(undefined)} />
-            {curBem && <Button variant="danger" size="sm" className="pay-remove" onClick={() => onRemove(curBem)}>Remover este bem</Button>}
-          </div>}
-        </Sheet>
-        {bens.length ? (
+      <Sheet open={b3} onClose={() => setB3(false)} title="Importar extrato da B3" width={640}>
+        {b3 && <ExtratoB3 dados={provs} items={items} onDone={(t) => { setB3(false); if (t) { void tell(t); onExtrato(); } }} />}
+      </Sheet>
+    </div>
+  );
+}
+
+// ---------- Patrimonio > Bens: imoveis e veiculos ----------
+function BensPart({ items, rows, fin, edit, setEdit, total, onSave, onRemove }: {
+  items: FinItem[]; rows: FinRow[]; fin: FinanceDoc | null; edit: string | null | undefined; setEdit: (id: string | null | undefined) => void; total: number;
+  onSave: (it: FinItem) => void; onRemove: (it: FinItem) => void;
+}) {
+  const cur = edit ? items.find((i) => i.id === edit) ?? null : null;
+  return (
+    <div className="pat-part">
+      <div className="pat-inv-acts"><Button variant="primary" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setEdit(null)}>Imóvel ou veículo</Button></div>
+      <Section title="Imóveis e veículos" action={<span>{brl(total)}</span>}>
+        <UiCard>
+        {rows.length ? (
           <ul className="asset-list">
-            {[...bens].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).map((r) => {
+            {[...rows].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).map((r) => {
               const dif = r.cost !== null && r.value !== null ? r.value - r.cost : null;
               return (
                 <li key={r.item.id} className={r.item.ignore ? "off" : ""}>
@@ -424,16 +446,22 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
                     <small className="muted">{r.kindLabel}{r.item.ignore ? " - fora do patrimônio" : ""}{r.note ? ` - ${r.note}` : ""}</small></span>
                   <span className="a-paid small">{r.cost !== null ? <>pagou {brl(r.cost)}{dif !== null && <small className={pnlClass(dif)}>{signed(dif)}</small>}</> : <span className="muted">-</span>}</span>
                   <span className="a-v"><b>{r.value !== null ? brl(r.value) : "-"}</b></span>
-                  <button className="link" onClick={() => setBemEdit(r.item.id)}>alterar</button>
+                  <button className="link" onClick={() => setEdit(r.item.id)}>alterar</button>
                 </li>
               );
             })}
           </ul>
         ) : <p className="muted small">Nenhum bem cadastrado.</p>}
         <Note>Imóveis, terrenos e veículos: entram no patrimônio &quot;com bens&quot;, separados do financeiro, e não somam no
-          &quot;Investido hoje&quot; acima. O valor anda sozinho se você informar quanto valoriza ou deprecia por ano.</Note>
-      </section>
-      </Fold>
+          &quot;Investido hoje&quot;. O valor anda sozinho se você informar quanto valoriza ou deprecia por ano.</Note>
+        </UiCard>
+      </Section>
+      <Sheet open={edit !== undefined} onClose={() => setEdit(undefined)} title={cur ? `Alterar ${cur.name}` : "Novo bem"} width={640}>
+        {edit !== undefined && <div className="ls-form">
+          <ItemForm key={edit ?? "novo-bem"} only="bem" initial={cur} fin={fin} onSave={onSave} onCancel={() => setEdit(undefined)} />
+          {cur && <Button variant="danger" size="sm" className="pay-remove" onClick={() => onRemove(cur)}>Remover este bem</Button>}
+        </div>}
+      </Sheet>
     </div>
   );
 }
@@ -626,8 +654,9 @@ function CdiCard({ rows, fin }: { rows: FinRow[]; fin: FinanceDoc | null }) {
   const names = (rs: FinRow[]) => rs.map((r) => r.item.name).join(", ");
   const dBR = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   return (
+    <Fold title="Comparação com o CDI" meta={list.length ? `${signed(diff)} ${diff >= 0 ? "acima" : "abaixo"}` : "faltam datas"}>
     <section className="card">
-      <div className="card-head"><h2>Comparação com o CDI</h2><span className="muted small">o mesmo dinheiro, na mesma data, a 100% do CDI</span></div>
+      <p className="muted small">O mesmo dinheiro, na mesma data, a 100% do CDI.</p>
       {list.length > 0 && (
         <>
           <div className="kpis">
@@ -664,6 +693,7 @@ function CdiCard({ rows, fin }: { rows: FinRow[]; fin: FinanceDoc | null }) {
         entram. Cofrinhos não aparecem aqui porque já rendem um % do CDI. Comparar menos de 3 meses diz pouco. Não é recomendação de investimento.
       </Note>
     </section>
+    </Fold>
   );
 }
 
@@ -725,8 +755,8 @@ function GoalsCard({ setup, rows }: { setup: GastosSetup; rows: FinRow[] }) {
   const currentOf = (g: Goal) => (g.inv ? invs.find((r) => r.item.id === g.inv)?.value ?? 0 : g.saved ?? 0);
   const write = async (list: Goal[]) => { await saveSetup({ goals: JSON.parse(JSON.stringify(list)) }); setEdit(null); };
   return (
-    <section className="card">
-      <div className="card-head"><h2>Metas</h2><button className="ghost small-btn" onClick={() => setEdit(edit === "new" ? null : "new")}>{edit === "new" ? "fechar" : "+ nova meta"}</button></div>
+    <Section id="metas" title="Metas" action={<Button variant="link" size="sm" onClick={() => setEdit(edit === "new" ? null : "new")}>{edit === "new" ? "fechar" : "+ nova meta"}</Button>}>
+      <UiCard>
       {edit === "new" && <GoalForm invs={invs} onSave={(g) => write([...goals, g])} onCancel={() => setEdit(null)} />}
       {goals.length ? (
         <div className="goals">
@@ -751,7 +781,8 @@ function GoalsCard({ setup, rows }: { setup: GastosSetup; rows: FinRow[] }) {
           })}
         </div>
       ) : edit !== "new" && <p className="muted small">Nenhuma meta. Ex.: reserva de emergência, viagem, entrada de um carro. Ligando a meta a um cofrinho, o progresso anda sozinho.</p>}
-    </section>
+      </UiCard>
+    </Section>
   );
 }
 

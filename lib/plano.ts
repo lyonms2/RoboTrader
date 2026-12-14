@@ -359,10 +359,10 @@ export function problemas(a: PlanoIn, alerts: SmartAlert[] = [], proj: Projecao 
       motivo: `Há ${brl(a.reserve)} guardados e o gasto médio é ${brl(a.spend)} por mês.` });
   const gs = (setup.goals ?? []).map((g) => ({ g, st: goalStatus(g, a.goalValue(g.id), today) }));
   for (const x of gs.filter((y) => y.st.late))
-    out.push({ id: `meta:${x.g.id}`, grave: 3, titulo: `O prazo da meta ${x.g.name} passou`, valor: x.st.left, go: "invest", open: "metas", acao: "Ajustar a meta", motivo: `Era até ${monthLabel(x.g.by!)} e ainda faltam ${brl(x.st.left)}.` });
+    out.push({ id: `meta:${x.g.id}`, grave: 3, titulo: `O prazo da meta ${x.g.name} passou`, valor: x.st.left, go: "bens", open: "metas", acao: "Ajustar a meta", motivo: `Era até ${monthLabel(x.g.by!)} e ainda faltam ${brl(x.st.left)}.` });
   const need = sum(gs.map((x) => x.st.perMonth ?? 0));
   if (b.ok && need > 0.004 && need > Math.max(0, b.sobra) + 0.004)
-    out.push({ id: "metas", grave: 3, titulo: "As metas pedem mais do que sobra", valor: need - Math.max(0, b.sobra), porMes: true, go: "invest", open: "metas", acao: "Ajustar as metas", motivo: `Pedem ${brl(need)} por mês e sobram ${brl(Math.max(0, b.sobra))}.` });
+    out.push({ id: "metas", grave: 3, titulo: "As metas pedem mais do que sobra", valor: need - Math.max(0, b.sobra), porMes: true, go: "bens", open: "metas", acao: "Ajustar as metas", motivo: `Pedem ${brl(need)} por mês e sobram ${brl(Math.max(0, b.sobra))}.` });
   const spent = budgetSpent(months, setup, m);
   for (const [c, lim] of Object.entries(setup.budgets ?? {}))
     if (lim > 0 && (spent[c] ?? 0) > lim + 0.005)

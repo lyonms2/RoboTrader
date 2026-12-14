@@ -995,7 +995,7 @@ export function Review({ months, setup, invest, count }: { months: Record<string
           <ul className="review-items">
             {genericLeft.slice(0, 5).map(({ m: gm, g }) => {
               const c = setup.cards.find((x) => x.id === g.card);
-              return <li key={g.id}><b>{g.desc.slice(0, 50)}</b> {brl(g.v)} <span className="muted">{dm(g.d)}/{g.d.slice(2, 4)} - {c ? `cartão ${c.name}, na fatura (Patrimônio > Cartões)` : `Lançamentos de ${monthLabel(gm)}`}</span></li>;
+              return <li key={g.id}><b>{g.desc.slice(0, 50)}</b> {brl(g.v)} <span className="muted">{dm(g.d)}/{g.d.slice(2, 4)} - {c ? `cartão ${c.name}, na fatura (Patrimônio > Dívidas > Cartões)` : `Lançamentos de ${monthLabel(gm)}`}</span></li>;
             })}
             {genericLeft.length > 5 && <li className="muted">e mais {genericLeft.length - 5}</li>}
           </ul></li>}
@@ -1014,7 +1014,7 @@ function HowItWorks() {
       <div className="table-scroll"><table>
         <thead><tr><th>Situação</th><th>Gasto do mês</th><th>Saldo da conta</th><th>Patrimônio</th></tr></thead>
         <tbody>
-          <tr><td><b>Compra no cartão</b></td><td>não entra no mês da compra (fica na fatura, em Patrimônio &gt; Cartões)</td><td>não mexe</td><td>vira dívida da fatura</td></tr>
+          <tr><td><b>Compra no cartão</b></td><td>não entra no mês da compra (fica na fatura, em Patrimônio &gt; Dívidas &gt; Cartões)</td><td>não mexe</td><td>vira dívida da fatura</td></tr>
           <tr><td><b>Pagar a fatura</b> (no extrato: &quot;Pagamento de fatura&quot;)</td><td>conta como gasto no mês em que você paga (e o total das compras)</td><td>sai da conta</td><td>a dívida baixa; não muda</td></tr>
           <tr><td><b>Parcela de empréstimo</b></td><td>conta como gasto</td><td>sai da conta</td><td>o saldo devedor baixa sozinho pela data</td></tr>
           <tr><td><b>Dinheiro do empréstimo caindo</b></td><td>não é renda (&quot;Empréstimo recebido&quot;)</td><td>entra na conta</td><td>não muda (cadastre a dívida)</td></tr>

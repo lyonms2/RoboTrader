@@ -46,6 +46,9 @@ jobs:
           SITE_URL: ${{ secrets.SITE_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -sS --fail-with-body --max-time 60 --retry 2 --retry-delay 10 -X POST \
+          # aceita o endereco com http, com barra no final ou sem https://; redirecionamento conta como erro
+          H="${SITE_URL#*://}"; H="${H%%/*}"; H="$(printf %s "$H" | tr -d '[:space:]')"
+          code=$(curl -sS --max-time 60 --retry 2 --retry-delay 10 -o resposta.txt -w '%{http_code}' -X POST \
             -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json" \
-            --data-binary "@$RUNNER_TEMP/perenes.json" "$SITE_URL/api/perenes"
+            --data-binary "@$RUNNER_TEMP/perenes.json" "https://$H/api/perenes")
+          echo "HTTP $code"; head -c 400 resposta.txt; [ "$code" = 200 ]

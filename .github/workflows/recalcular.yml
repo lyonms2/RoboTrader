@@ -30,5 +30,8 @@ jobs:
           if [ -z "$SITE_URL" ] || [ -z "$CRON_SECRET" ]; then
             echo "Configure os secrets SITE_URL e CRON_SECRET"; exit 1
           fi
-          curl -fsS --max-time 60 --retry 2 --retry-delay 10 \
-            -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/api/cron" | head -c 400
+          # aceita o endereco com http, com barra no final ou sem https://; redirecionamento conta como erro
+          H="${SITE_URL#*://}"; H="${H%%/*}"; H="$(printf %s "$H" | tr -d '[:space:]')"
+          code=$(curl -sS --max-time 60 --retry 2 --retry-delay 10 -o resposta.txt -w '%{http_code}' \
+            -H "Authorization: Bearer $CRON_SECRET" "https://$H/api/cron")
+          echo "HTTP $code"; head -c 400 resposta.txt; [ "$code" = 200 ]

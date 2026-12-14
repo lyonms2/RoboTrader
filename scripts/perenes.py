@@ -187,13 +187,18 @@ def indice(sym):
     r = json.load(open(p, encoding="utf-8"))["chart"]["result"][0]; a = r["indicators"]["adjclose"][0]["adjclose"]
     return {int(time.strftime("%Y%m%d", time.gmtime(x))): y for x, y in zip(r["timestamp"], a) if y}
 def cdi_mensal():
+    """CDI de cada mes fechado (SGS 4391). O BCB sai do ar as vezes: vale o ultimo download e, sem ele, cdi_mensal.json, do repositorio"""
     p = P("cdi.json")
     if velho(p):
         u = f"https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/12/2014&dataFinal={time.strftime('%d/%m/%Y')}"
-        for k in range(6):
-            try: d = urllib.request.urlopen(u, timeout=60).read(); json.loads(d); open(p, "wb").write(d); break
-            except Exception as e: print("BCB:", e); time.sleep(5)
-    return {int(x["data"][6:] + x["data"][3:5]): float(x["valor"]) / 100 for x in json.load(open(p))}
+        for k in range(4):
+            try: d = urllib.request.urlopen(u, timeout=60).read(); json.loads(d)[-1]["valor"]; open(p, "wb").write(d); break
+            except Exception as e: print("BCB:", e, flush=True); time.sleep(5 * 3 ** k)
+    M = {int(k): v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cdi_mensal.json"))).items()}
+    if os.path.exists(p):  # o mes em que o arquivo foi baixado ainda estava aberto: fica de fora
+        aberto = int(time.strftime("%Y%m", time.gmtime(os.path.getmtime(p))))
+        M.update({m: float(x["valor"]) / 100 for x in json.load(open(p)) for m in [int(x["data"][6:] + x["data"][3:5])] if m < aberto})
+    print("CDI ate", max(M)); return M
 r = lambda v, d=4: None if v is None else round(v, d)
 if __name__ == "__main__":
     hoje = DIAS[-1]; dez = [primeiro(y, 12) for y in range(2014, hoje // 10000 + 1) if any(d // 100 == y * 100 + 12 for d in DIAS)]

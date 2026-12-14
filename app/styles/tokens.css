@@ -56,3 +56,19 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --t-fast: 0ms; --t-med: 0ms; }
 }
+
+/* barras de rolagem no tema: finas, no cinza das bordas, laranja ao usar.
+   color-scheme escurece tambem o que o navegador desenha (listas, calendario, barra do celular) */
+:root { color-scheme: dark; --sb: #3a4350; }
+@media (hover: hover) and (pointer: fine) {
+  html { scrollbar-gutter: stable; } /* a pagina nao pula quando uma folha abre */
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { min-height: 40px; border: 3px solid transparent; border-radius: var(--r-pill); background: var(--sb) content-box; }
+  ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
+  .ui-sheet::-webkit-scrollbar-track { margin: 20px 0; } /* longe dos cantos redondos */
+}
+/* Firefox: so cor e espessura (no Chrome estas propriedades anulariam as regras acima) */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-color: var(--sb) transparent; } html { scrollbar-width: thin; } .ui-sheet, .table-scroll, .import-list { scrollbar-width: thin; }
+}

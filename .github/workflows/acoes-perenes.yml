@@ -1,0 +1,45 @@
+# Gera a lista de acoes perenes toda semana e envia para o site (so o dono ve).
+# Usa os mesmos secrets do recalcular.yml: SITE_URL e CRON_SECRET.
+# O repositorio e publico: a lista nunca vai para o log, para o cache nem para artefatos.
+name: Acoes perenes
+
+on:
+  schedule:
+    - cron: "23 9 * * 6" # sabado, com a semana da B3 fechada
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acoes-perenes
+  cancel-in-progress: false
+
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: dados-perenes
+          key: perenes-${{ github.run_id }}
+          restore-keys: perenes-
+      - name: Baixar dados da B3 e da CVM
+        run: python3 scripts/perenes_dados.py dados-perenes --novo | tail -n 3
+        shell: bash
+      - name: Aplicar o filtro
+        run: python3 scripts/perenes.py dados-perenes "$RUNNER_TEMP/perenes.json"
+        shell: bash
+      - name: Enviar para o site
+        shell: bash
+        env:
+          SITE_URL: ${{ secrets.SITE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS --fail-with-body --max-time 60 --retry 2 --retry-delay 10 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" -H "Content-Type: application/json" \
+            --data-binary "@$RUNNER_TEMP/perenes.json" "$SITE_URL/api/perenes"

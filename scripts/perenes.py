@@ -1,6 +1,6 @@
 # Acoes perenes, passo 2: filtro de pouca oscilacao com proventos, teste com dados da epoca e arquivo para a tela do dono.
 # Uso: python scripts/perenes.py PASTA [SAIDA.json]   (PASTA preparada por perenes_dados.py)
-# O arquivo gerado NAO entra no repositorio (que e publico): o dono importa na tela e ele fica so no banco dele.
+# O arquivo gerado NAO entra no repositorio nem no log (publicos): o agendador envia para /api/perenes e ele fica so no banco do dono.
 # Regra: liquidez >= R$ 13 mi/dia (corrigida no passado); saem ano sem provento nos ultimos 4, prejuizo no ultimo trimestre,
 # 10% de lucro mais instavel (5 anos), 10% mais endividadas (divida liquida / patrimonio) e quem pagou menos de 30% do lucro;
 # ordem da menor para a maior oscilacao em 12 meses; as 10 primeiras, pesos iguais, revisao no 1o pregao de dezembro
@@ -61,8 +61,10 @@ def yahoo(t):
     try:
         r = json.load(open(p, encoding="utf-8"))["chart"]["result"][0]
         a = {int(time.strftime("%Y%m%d", time.gmtime(x))): y for x, y in zip(r["timestamp"], r["indicators"]["adjclose"][0]["adjclose"]) if y and y > 0}
-        return a, {int(time.strftime("%Y", time.gmtime(x["date"]))) for x in r.get("events", {}).get("dividends", {}).values() if x["amount"] > 0}
-    except Exception: return {}, set()
+        dia = lambda x: int(time.strftime("%Y%m%d", time.gmtime(x)))
+        dv = sorted((dia(x["date"]), x["amount"]) for x in r.get("events", {}).get("dividends", {}).values() if x["amount"] > 0)
+        return a, dv, {dia(x): y for x, y in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]) if y and y > 0}
+    except Exception: return {}, [], {}
 MEM = {}
 def total(t):
     """serie de retorno total: {dia: indice}, e se tem proventos"""
@@ -73,7 +75,7 @@ def total(t):
     for k, x in enumerate(cad):
         for d, p, _ in S[x]:
             if not raw or d > raw[-1][0]: raw.append((d, p, k))
-    y, pg = yahoo(cad[-1])
+    y, dv, cl = yahoo(cad[-1])
     # retornos: do Yahoo quando ele cobre o dia e nao briga com o preco oficial; senao preco oficial, sem proventos
     idx, v, com, n = {}, 100.0, 0, 0; ant = None
     for d, p, k in raw:
@@ -85,7 +87,7 @@ def total(t):
             else: r = ro
             v *= 1 + r; n += 1
         idx[d] = v; ant = (d, p)
-    MEM[t] = (idx, com / max(1, n), pg)
+    MEM[t] = (idx, com / max(1, n), {d // 10000 for d, _ in dv}, dv, cl)
     return MEM[t]
 iso = lambda d: f"{d // 10000}-{d // 100 % 100:02d}-{d % 100:02d}"
 def carteira(hoje, liqmin=13e6, n=10, divida="dlpl", tudo=False):
@@ -137,6 +139,15 @@ def carteira(hoje, liqmin=13e6, n=10, divida="dlpl", tudo=False):
     out.sort(key=lambda x: x["vol"])
     if tudo: return out, ci, ca, qfim, ua
     return [x for x in out if not x["cortes"]][:n]
+def pago(t, a, z):
+    """proventos brutos por acao com data ex em (a, z] e o preco em a e em z, tudo ja ajustado a desdobramentos"""
+    _, _, _, dv, cl = total(t); px = lambda d: next((cl[q] for q in range(POS[d], max(0, POS[d] - 10), -1) for q in [DIAS[q]] if q in cl), None)
+    return [v for d, v in dv if a < d <= z], px(a), px(z)
+def renda(x, hoje):
+    """proventos dos ultimos 12 meses e dos 2 periodos de 12 meses anteriores, sobre o preco de hoje"""
+    ate = lambda k: next(d for d in reversed(DIAS) if d <= hoje - 10000 * k)
+    p = [pago(x["t"], ate(k + 1), ate(k)) for k in range(3)]; px = p[0][2]
+    return dict(dpa=r(sum(p[0][0])), dys=[r(sum(q[0]) / px) if px else 0 for q in p])
 def rodar(datas, escolha, custo=0.002):
     """curva diaria. Pesos iguais na revisao, sem mexer no meio do caminho. custo por lado sobre o que troca"""
     v, curva, ant, giro = 1.0, {}, {}, []
@@ -199,13 +210,17 @@ if __name__ == "__main__":
     res = {k: dict(aa=r(medir(c)["aa"]), seis=r(medir(c, meio)["aa"]), mes=r(pior_mes(c)), queda=r(medir(c)["qd"])) for k, c in cs.items()}
     an = {k: ano_a_ano(c) for k, c in cs.items()}; anos = [y for y in an["perenes"] if y > ini // 10000]
     meses = sorted(set.intersection(*(set(fecho(c)) for c in cs.values()))); f = {k: fecho(c) for k, c in cs.items()}; b0 = {k: c[min(c)] for k, c in cs.items()}
+    # quanto as 10 pagaram em cada ano da carteira, sobre o preco do dia da revisao (so papeis com proventos conhecidos)
+    prov = []
+    for a, z in zip(dez, dez[1:]):
+        l = [sum(q[0]) / q[1] for q in (pago(x["t"], a, z) for x in carteira(a)) if q[1]]
+        if l: prov.append(dict(a=z // 10000, v=r(sum(l) / len(l)), n=len(l)))
     out, ci, ca, qfim, ua = carteira(hoje, tudo=True)
     doc = dict(gerado=datetime.date.today().isoformat(), precos=iso(hoje), trimestre=qfim, exercicio=ua, corteInst=r(ci, 3), corteDiv=r(ca, 3), liqMin=13,
         revisao=dict(data=iso(dez[-1]), papeis=[x["t"] for x in carteira(dez[-1])]),
-        lista=[dict(t=x["t"], vol=r(x["vol"]), v60=r(x["v60"]), liq=r(x["liq"] / 1e6, 1), pay=r(x["pay"]), inst=r(x["inst"], 3), div=None if x["alav"] is None else r(x["alav"], 3), tri=r(x["tri"], 1), pagou=x["pagou"].count(True), cortes=x["cortes"]) for x in out],
-        teste=dict(de=iso(ini), ate=iso(hoje), seisDe=iso(meio), giro=r(giro, 2), resumo=res, anos=[dict(a=y, **{k: r(an[k][y]) for k in cs}) for y in anos],
+        lista=[dict(t=x["t"], vol=r(x["vol"]), v60=r(x["v60"]), liq=r(x["liq"] / 1e6, 1), pay=r(x["pay"]), inst=r(x["inst"], 3), div=None if x["alav"] is None else r(x["alav"], 3), tri=r(x["tri"], 1), pagou=x["pagou"].count(True), cortes=x["cortes"], **renda(x, hoje)) for x in out],
+        teste=dict(de=iso(ini), ate=iso(hoje), seisDe=iso(meio), giro=r(giro, 2), resumo=res, prov=prov, anos=[dict(a=y, **{k: r(an[k][y]) for k in cs}) for y in anos],
             meses=[dict(m=f"{m // 100}-{m % 100:02d}", **{k: r(f[k][m] / b0[k]) for k in cs}) for m in meses]))
     saida = sys.argv[2] if len(sys.argv) > 2 else P("perenes.json")
     json.dump(doc, open(saida, "w", encoding="utf-8"), ensure_ascii=False)
-    ok = [x["t"] for x in doc["lista"] if not x["cortes"]]
-    print("liquidas", len(doc["lista"]), "| passam", len(ok), "|", ok[:10]); print("revisao", doc["revisao"]); print(json.dumps(res)); print("gravado em", saida)
+    print("precos", doc["precos"], "| liquidas", len(doc["lista"]), "| passam", sum(not x["cortes"] for x in doc["lista"])); print(json.dumps(res))

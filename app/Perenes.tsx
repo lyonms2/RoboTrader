@@ -1,14 +1,13 @@
 "use client";
-// Acoes perenes (so o dono): lista do filtro, motivo de cada corte, o que mudou na revisao e o teste contra CDI e Ibovespa.
-// Os dados sao um arquivo gerado no computador (scripts/perenes.py), gravado em config/perenes no banco do dono. Nada e comprado
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+// Acoes perenes (so o dono): quanto as acoes do filtro pagam de dividendos, motivo de cada corte, o que mudou na revisao e o teste.
+// O agendador do GitHub gera a lista toda semana (acoes-perenes.yml) e grava em config/perenes, no banco do dono. Nada e comprado
+import { doc, onSnapshot } from "firebase/firestore";
 import { useEffect, useState } from "react";
-import { FileUp } from "lucide-react";
 import { acharEmpresa, carregarCvm, type BaseCvm } from "@/lib/empresas";
 import { db } from "@/lib/firebaseClient";
-import { TOPO, ler, lerPerenes, motivo, travado, type PerenesDoc, type Serie } from "@/lib/perenes";
+import { TOPO, foraDoComum, ler, lerPerenes, motivo, renda, ritmo, travado, type PerenesDoc, type Serie } from "@/lib/perenes";
 import Note from "./Note";
-import { Button, Card, EmptyState, Section, fmt } from "./ui";
+import { Button, Card, EmptyState, Section, brl, fmt } from "./ui";
 
 const DEMO = () => typeof location !== "undefined" && location.pathname === "/demo";
 const dBR = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -20,7 +19,7 @@ const ORDEM: Serie[] = ["perenes", "cdi", "ibovespa"];
 export default function Perenes({ meus }: { meus: string[] }) {
   const [d, setD] = useState<PerenesDoc | null | undefined>(undefined);
   const [cvm, setCvm] = useState<BaseCvm | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [por, setPor] = useState<"vol" | "div">("vol");
   const [todas, setTodas] = useState(false);
   const [fora, setFora] = useState(false);
   useEffect(() => {
@@ -28,34 +27,38 @@ export default function Perenes({ meus }: { meus: string[] }) {
     return onSnapshot(doc(db(), "config/perenes"), (s) => setD(s.exists() ? lerPerenes(String(s.data().json ?? "")) : null), () => setD(null));
   }, []);
   useEffect(() => { let vivo = true; void carregarCvm().then((b) => { if (vivo) setCvm(b); }); return () => { vivo = false; }; }, []);
-  async function escolher(f: File | undefined) {
-    if (!f) return;
-    setMsg(null);
-    const novo = f.size < 900_000 ? lerPerenes(await f.text()) : null; // limite de 1 MB por documento no banco
-    if (!novo) { setMsg("Este arquivo não é a lista do filtro. Escolha o perenes.json."); return; }
-    if (d && novo.precos < d.precos) { setMsg(`Este arquivo é mais antigo (${dBR(novo.precos)}) que a lista atual (${dBR(d.precos)}).`); return; }
-    if (DEMO()) { setD(novo); return; }
-    try { await setDoc(doc(db(), "config/perenes"), { json: JSON.stringify(novo), at: Date.now() }); setMsg(`Lista atualizada com os preços de ${dBR(novo.precos)}.`); } catch { setMsg("Não consegui gravar. Tente de novo."); }
-  }
-  const botao = <label className="ui-btn secondary sm pn-arq"><FileUp size={15} aria-hidden="true" />Importar lista<input type="file" accept=".json,application/json" onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ""; }} /></label>;
   if (d === undefined) return null;
   if (!d) return (
-    <Section title="Ações perenes" id="perenes" action={botao}>
-      {msg && <p className="fi-info" role="status">{msg}</p>}
-      <Card><EmptyState title="Só você vê esta parte" text="Importe o arquivo perenes.json para ver a lista do filtro, o motivo de cada corte e a comparação com o CDI." /></Card>
+    <Section title="Ações perenes" id="perenes">
+      <Card><EmptyState title="Só você vê esta parte" text="A lista é montada sozinha toda semana. A primeira ainda não chegou." /></Card>
     </Section>
   );
   const r = ler(d, meus);
   const nome = (t: string) => acharEmpresa(cvm, t)?.n ?? "";
   const R = d.teste.resumo, perdeu = R.perenes.seis < R.cdi.seis;
-  const presas = r.passam.slice(0, TOPO).filter(travado).map((x) => x.t);
+  const topo = r.passam.slice(0, TOPO), g = renda(topo, 10_000), P = d.teste.prov, mp = Math.max(...P.map((x) => x.v)), media = P.reduce((s, x) => s + x.v, 0) / P.length;
+  const lista = por === "vol" ? r.passam : [...r.passam].sort((a, b) => ritmo(b) - ritmo(a));
+  const presas = topo.filter(travado).map((x) => x.t);
   return (
-    <Section title="Ações perenes" id="perenes" action={botao}>
-      {msg && <p className="fi-info" role="status">{msg}</p>}
-      <p className="dv-obs">Só você vê esta parte. Das {d.lista.length} empresas mais negociadas, {r.passam.length} passam no filtro. Preços até {dBR(d.precos)}, balanços até {dBR(d.trimestre)}.</p>
-      {r.dias > 100 && <p className="fi-info">A lista tem {r.dias} dias e já pode haver balanço novo. Gere o arquivo de novo antes de usar.</p>}
+    <Section title="Ações perenes: quanto pagam" id="perenes">
+      <p className="dv-obs">Só você vê esta parte. Das {d.lista.length} empresas mais negociadas, {r.passam.length} passam no filtro. Preços até {dBR(d.precos)}, balanços até {dBR(d.trimestre)}. Atualiza sozinha toda semana.</p>
+      {r.dias > 20 && <p className="fi-info">A lista está parada há {r.dias} dias: a atualização automática falhou. Confira antes de usar estes números.</p>}
+
+      <div className="dv-hero">
+        <span>As {topo.length} primeiras pagaram em 12 meses</span>
+        <b>{pct(g.ano)}</b>
+        <p>R$ 10 mil divididos por igual entre elas, ao preço de hoje, dariam {brl(g.valorAno)} nesse ritmo, ou {brl(g.valorAno / 12)} por mês em média, antes do imposto.</p>
+        <p>Pelo ritmo normal, sem anos fora do comum: {pct(g.normal)}, ou {brl(g.valorNormal)} por ano.</p>
+      </div>
 
       <div className="dv-cols">
+        <Card>
+          <div className="dv-h"><h3>Dividendos ano a ano</h3><span>média {pct(media)}</span></div>
+          <div className="pn-bars" style={{ "--cols": P.length } as React.CSSProperties} role="img" aria-label={P.map((x) => `${x.a}: ${pct(x.v)}`).join(", ")}>
+            {P.map((x) => <div key={x.a}><small>{fmt(x.v * 100, P.length > 6 ? 0 : 1)}</small><i style={{ height: `${Math.max(3, (x.v / mp) * 90)}px` }} />{P.length > 6 ? `'${String(x.a).slice(2)}` : x.a}</div>)}
+          </div>
+          <p className="dv-obs">Quanto as {TOPO} de cada ano pagaram até a revisão seguinte, em % do preço do dia da escolha. Foi de {pct(Math.min(...P.map((x) => x.v)))} a {pct(mp)}. Fora da média, as que saíram da bolsa e ficaram sem registro de proventos.</p>
+        </Card>
         <Card>
           <div className="dv-h"><h3>Contra o CDI</h3><span>{mBR(d.teste.de)} a {mBR(d.teste.ate)}</span></div>
           <div className="pn-tab" role="table" aria-label="Teste da regra contra CDI e Ibovespa">
@@ -65,6 +68,7 @@ export default function Perenes({ meus }: { meus: string[] }) {
             ))}
           </div>
           <p className={perdeu ? "prov-odd small pn-av" : "dv-obs"}>{perdeu && <b>Desde {mBR(d.teste.seisDe)}, a regra rendeu menos que o CDI. </b>}Ganhou do CDI em {r.cdi} de {r.anos} anos e do Ibovespa em {r.ibov}.</p>
+          <p className="dv-obs">Aqui entram o preço e os dividendos, reinvestidos.</p>
           <Curva d={d} />
         </Card>
         <Card>
@@ -78,12 +82,16 @@ export default function Perenes({ meus }: { meus: string[] }) {
       </div>
 
       {presas.length > 0 && <p className="prov-odd small pn-av"><b>Confira antes: {presas.join(", ")}.</b> A oscilação encolheu muito nos últimos 60 pregões. Isso costuma acontecer quando há oferta de compra da empresa: o preço fica preso no valor da oferta e a ação pode sair da bolsa. Veja os fatos relevantes.</p>}
+      <div className="dv-abas" role="group" aria-label="Ordem da lista">
+        {([["vol", "Menos oscila"], ["div", "Mais paga"]] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={por === k} onClick={() => setPor(k)}>{l}</button>)}
+      </div>
+      {por === "div" && <p className="dv-obs">Só as que passam no filtro, do maior para o menor ritmo normal de pagamento. Esta ordem não é a da regra testada acima: pagar muito costuma vir com mais oscilação.</p>}
       <div className="dv-lista pn-lista">
-        <div className="pn-cab" aria-hidden="true"><span>Papel</span><span>Oscilação em 12 meses</span><span>Parte do lucro paga</span><span>Dívida / patrimônio</span></div>
-        {(todas ? r.passam : r.passam.slice(0, TOPO)).map((x, i) => (
+        <div className="pn-cab" aria-hidden="true"><span>Papel</span><span>Pagou em 12 meses</span><span>Ritmo normal</span><span>Parte do lucro paga</span><span>Oscilação em 12 meses</span></div>
+        {(todas ? lista : lista.slice(0, TOPO)).map((x, i) => (
           <div key={x.t} className="pn-l">
-            <span className="dv-n"><b>{i + 1}º {x.t}{x.meu && <i className="dv-selo pos">na sua carteira</i>}{travado(x) && <i className="dv-selo warn">preço preso?</i>}</b><small>{[nome(x.t), x.antes ? `era ${x.antes}º na revisão` : null].filter(Boolean).join(" · ")}</small></span>
-            <span><small>Oscilação em 12 meses</small>{pct(x.vol)}</span><span><small>Parte do lucro paga</small>{x.pay === null ? "-" : pct(x.pay, 0)}</span><span><small>Dívida / patrimônio</small>{x.div === null ? "não se aplica" : x.div < 0 ? "sobra caixa" : fmt(x.div, 2)}</span>
+            <span className="dv-n"><b>{i + 1}º {x.t}{x.meu && <i className="dv-selo pos">na sua carteira</i>}{travado(x) && <i className="dv-selo warn">preço preso?</i>}{foraDoComum(x) && <i className="dv-selo warn">ano fora do comum</i>}</b><small>{[nome(x.t), x.antes ? `era ${x.antes}º na revisão` : null].filter(Boolean).join(" · ")}</small></span>
+            <span><small>Pagou em 12 meses</small><b>{pct(x.dys[0])}</b><em>{brl(x.dpa)} por ação</em></span><span><small>Ritmo normal</small>{pct(ritmo(x))}</span><span><small>Parte do lucro paga</small>{x.pay === null ? "-" : pct(x.pay, 0)}</span><span><small>Oscilação em 12 meses</small>{pct(x.vol)}</span>
           </div>
         ))}
       </div>
@@ -93,6 +101,7 @@ export default function Perenes({ meus }: { meus: string[] }) {
         <div key={x.t} className="pn-c"><b>{x.t}{x.meu && <i className="dv-selo">na sua carteira</i>}</b><span>{x.cortes.map((c) => motivo(c, x, d)).join("; ")}</span></div>
       ))}</div>}
       <Note>
+        Pagou em 12 meses: dividendos e JCP brutos pela data ex, sobre o preço de {dBR(d.precos)}. Ritmo normal: o ano do meio dos 3 últimos, também sobre o preço de hoje. JCP tem imposto retido na fonte.
         Regra fixa: ações com pelo menos R$ {d.liqMin} milhões negociados por dia; saem as que deixaram de pagar em algum dos últimos 4 anos, as que tiveram prejuízo no último trimestre,
         as 10% de lucro mais instável em 5 anos, as 10% mais endividadas e as que pagaram menos de 30% do lucro de {d.exercicio}. A ordem é da que menos oscilou para a que mais oscilou em 12 meses.
         O teste compra as {TOPO} primeiras em partes iguais, troca só em dezembro, inclui ações que saíram da bolsa e desconta 0,2% por compra ou venda, sem imposto. O CDI também está antes do imposto.

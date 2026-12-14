@@ -108,12 +108,12 @@ Ferramenta educacional. **Não é recomendação de investimento.**
 
 ## Ações perenes (só o dono)
 
-Bloco em Patrimônio → Investimentos com um filtro de regra fixa (pouca oscilação e proventos constantes), o motivo de cada corte e o teste contra CDI e Ibovespa.
-A lista não fica no repositório nem passa por membro: é um arquivo gerado no computador e importado na tela, gravado em `config/perenes`.
+Bloco em Patrimônio → Investimentos com um filtro de regra fixa (pouca oscilação e proventos constantes): quanto cada ação pagou, o motivo de cada corte e o teste contra CDI e Ibovespa.
+
+A lista é gerada toda semana pelo GitHub Actions (`.github/workflows/acoes-perenes.yml`) com os scripts abaixo e enviada para `/api/perenes` com o mesmo `CRON_SECRET` do recálculo.
+Ela fica só em `config/perenes`, no banco do dono: não entra no repositório, no log nem no cache, que são públicos. É o resultado de um filtro, não recomendação.
 
 ```
 python scripts/perenes_dados.py PASTA --novo   # baixa B3 e CVM (~1 GB na primeira vez)
-python scripts/perenes.py PASTA                # gera PASTA/perenes.json
+python scripts/perenes.py PASTA SAIDA.json     # aplica o filtro, refaz o teste e gera a lista
 ```
-
-Gerar de novo depois de cada safra de balanços (maio, agosto, novembro) e na revisão de dezembro. É o resultado de um filtro, não recomendação.

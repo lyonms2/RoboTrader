@@ -18,6 +18,7 @@ import Dividendos from "./Dividendos";
 import ExtratoB3, { useProventos } from "./ExtratoB3";
 import ShoppingList from "./ShoppingList";
 import Allocation from "./Allocation";
+import Perenes from "./Perenes";
 import { useShowCrypto } from "./cryptoPref";
 import { Badge, Button, Card as UiCard, EmptyState, Fold, InfoTip, List, ListRow, Money, Progress, Section, Segmented, Sheet, Stat, Stats } from "./ui";
 import { Bitcoin, CalendarClock, CreditCard, House, Landmark, PiggyBank, Plus, RefreshCw, UserRound } from "lucide-react";
@@ -53,7 +54,8 @@ export type FinView = "mes" | "patrimonio" | "compras";
 const PAT_SUBS: { id: Sub; label: string }[] = [
   { id: "bens", label: "Contas" }, { id: "invest", label: "Investimentos" }, { id: "cards", label: "Cartões" }, { id: "loans", label: "Empréstimos" }, { id: "recv", label: "A receber" },
 ];
-export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spend, debt, months, setup, view, onView }: {
+export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spend, debt, months, setup, view, onView, dono }: {
+  dono?: boolean; // so o dono, na propria conta: filtro de acoes perenes
   cfg: AppConfig; fin: FinanceDoc | null; wallet: WalletDoc | null; onChanged: () => void; onQuotes?: () => Promise<void>;
   spend: { value: number; months: number } | null; // media de gastos
   debt: { total: number; loans: number; cards: number; recv: number };
@@ -190,7 +192,7 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
   if (sub === "cards" || sub === "loans" || sub === "recv") return <>{nav}<CardsLoans key={sub} part={sub} months={months} setup={setup} invest={items} entry={cardsEntry} setEntry={setCardsEntry} />{entrySheet}</>;
   if (sub === "invest") return (
     <>{nav}<InvestPart items={items} rows={rows} fin={fin} months={months} reserve={s.reserve} reserveMonths={s.reserveMonths}
-      setup={setup} onQuotes={onQuotes} onCheck={saveItem} onExtrato={onChanged} gasto={spend?.value ?? cfg.monthlyCost ?? null}
+      dono={dono} setup={setup} onQuotes={onQuotes} onCheck={saveItem} onExtrato={onChanged} gasto={spend?.value ?? cfg.monthlyCost ?? null}
       alloc={<Allocation byGroup={s.byGroup} reserve={s.reserve} monthlySpend={spend?.value ?? cfg.monthlyCost ?? null} target={cfg.target} reservaMeses={setup.plan?.reservaMeses} showCrypto={showCrypto} onSave={saveTarget} />} edit={invEdit} setEdit={setInvEdit} bemEdit={bemEdit} setBemEdit={setBemEdit} bensTotal={s.bens} onSave={upsert} onRemove={remove} onLanc={() => setSub("lanc")} />{entrySheet}</>
   );
   if (sub === "lanc") return <>{nav}<GastosCard months={months} setup={setup} invest={items} onBens={() => setSub("bens")} onCard={(id) => goEdit("card", id)} onFixo={(id, kind) => setEntry({ type: kind, id })}
@@ -237,7 +239,8 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
 }
 
 // ---------- sub-aba Investimentos: cadastro, carteira, aportes/resgates e proventos ----------
-function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, onQuotes, onCheck, onExtrato, gasto, alloc, edit, setEdit, bemEdit, setBemEdit, bensTotal, onSave, onRemove, onLanc }: {
+function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, onQuotes, onCheck, onExtrato, gasto, alloc, edit, setEdit, bemEdit, setBemEdit, bensTotal, onSave, onRemove, onLanc, dono }: {
+  dono?: boolean;
   items: FinItem[]; rows: FinRow[]; fin: FinanceDoc | null; months: Record<string, MonthDoc>;
   setup: GastosSetup; reserve: number; reserveMonths: number | null; onQuotes?: () => Promise<void>; onCheck: (it: FinItem) => Promise<void>; onExtrato: () => void; gasto: number | null; alloc: React.ReactNode;
   edit: string | null | undefined; setEdit: (id: string | null | undefined) => void;
@@ -398,6 +401,7 @@ function InvestPart({ items, rows, fin, months, setup, reserve, reserveMonths, o
       </Fold>
 
       <Dividendos rows={rows} fin={fin} dados={provs} items={items} gasto={gasto} onImportar={() => setB3(true)} onEdit={setEdit} />
+      {dono && <Perenes meus={rows.map((r) => r.item.ticker ?? "").filter(Boolean)} />}
 
       <Fold id="metas" title="Metas" count={(setup.goals ?? []).length || undefined} countTone="neutral"><GoalsCard setup={setup} rows={rows} /></Fold>
 

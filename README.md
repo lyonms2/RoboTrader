@@ -105,3 +105,15 @@ A lógica em [`lib/strategy.ts`](lib/strategy.ts) foi comparada dia a dia com o 
 
 ---
 Ferramenta educacional. **Não é recomendação de investimento.**
+
+## Ações perenes (só o dono)
+
+Bloco em Patrimônio → Investimentos com um filtro de regra fixa (pouca oscilação e proventos constantes), o motivo de cada corte e o teste contra CDI e Ibovespa.
+A lista não fica no repositório nem passa por membro: é um arquivo gerado no computador e importado na tela, gravado em `config/perenes`.
+
+```
+python scripts/perenes_dados.py PASTA --novo   # baixa B3 e CVM (~1 GB na primeira vez)
+python scripts/perenes.py PASTA                # gera PASTA/perenes.json
+```
+
+Gerar de novo depois de cada safra de balanços (maio, agosto, novembro) e na revisão de dezembro. É o resultado de um filtro, não recomendação.

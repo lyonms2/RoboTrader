@@ -1,4 +1,5 @@
 // Dados ficticios para a pagina de demonstracao (so em desenvolvimento). Nada aqui e de ninguem
+import type { Corte, Perene, PerenesDoc } from "@/lib/perenes";
 import type { ProvDoc } from "@/lib/b3";
 import type { BaseCvm } from "@/lib/empresas";
 import type { NetWorthDoc } from "@/lib/patrimonio";
@@ -96,6 +97,13 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     { n: "Banco Modelo", s: "Bancos", f: 1, tk: ["BAMO4"], a: serieCvm([[200, 410, 0, null], [100, 300, 0, null], [210, 430, 0, null], [220, 450, 0, null], [230, 480, 0, null]]) },
   ] };
   if (typeof window !== "undefined") (window as { demoCvm?: BaseCvm }).demoCvm = demoCvm;
+  // filtro de acoes perenes (so o dono), com papeis e numeros inventados
+  const pn = (tk: string, vol: number, cortes: Corte[] = [], x: Partial<Perene> = {}): Perene => ({ t: tk, vol, v60: vol, liq: 40, pay: 0.6, inst: 0.2, div: 0.5, tri: 100, pagou: 4, cortes, ...x });
+  const demoPer: PerenesDoc = { gerado: t, precos: t, trimestre: `${ano0}-09-30`, exercicio: ano0, corteInst: 1.2, corteDiv: 1.5, liqMin: 13, revisao: { data: `${ano0}-12-01`, papeis: ["PRMA3", "ENMO3", "PRMB4", "PRMC3", "PRMD3", "PRME3", "PRMF3", "PRMG4", "PRMH3", "PRMI3"] },
+    lista: [...["PRMA3", "ENMO3", "PRMB4", "PRMC3", "PRMD3", "PRME3", "PRMF3", "PRMG4", "PRMJ3", "PRMH3", "PRMI3", "PRMK3"].map((x, i) => pn(x, 0.2 + i * 0.01, [], i === 2 ? { v60: 0.08 } : {})), pn("PRCA3", 0.21, ["divida"], { div: 1.7 }), pn("PRCB3", 0.3, ["prejuizo", "payout"], { tri: -40, pay: 0.1 }), pn("PRCC3", 0.4, ["provento"], { pagou: 3 })],
+    teste: { de: `${ano0 - 4}-12-01`, ate: t, seisDe: `${ano0 - 2}-12-01`, giro: 0.5, resumo: { perenes: { aa: 0.1, seis: 0.08, mes: -0.1, queda: -0.2 }, ibovespa: { aa: 0.07, seis: 0.06, mes: -0.2, queda: -0.35 }, cdi: { aa: 0.1, seis: 0.11, mes: 0.002, queda: 0 } },
+      anos: [0.12, -0.05, 0.2, 0.06].map((v, i) => ({ a: ano0 - 3 + i, perenes: v, ibovespa: v - 0.03, cdi: 0.1 })), meses: Array.from({ length: 48 }, (_, i) => ({ m: `${ano0 - 3 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`, perenes: 1.008 ** i * (1 + 0.05 * Math.sin(i / 3)), ibovespa: 1.006 ** i * (1 + 0.1 * Math.sin(i / 3)), cdi: 1.008 ** i })) } };
+  if (typeof window !== "undefined") (window as { demoPerenes?: PerenesDoc }).demoPerenes = papelDemo ? demoPer : undefined;
   if (typeof window !== "undefined") (window as { demoProv?: ProvDoc }).demoProv = papelDemo ? demoProv : undefined;
   const cfg = { ...DEFAULT_CONFIG, finance: kind === "novo" ? [] : [
     { id: "i1", kind: "caixa" as const, name: "Cofrinho", balance: kind === "apertado" ? 1800 : 6100, balanceAt: Date.now() - 40 * 86_400_000, cdiPct: 100, reserva: true },

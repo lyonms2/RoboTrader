@@ -10,3 +10,6 @@ npm-debug.log*
 .DS_Store
 .test-build/
 scripts/.cache-robo/
+# lista do filtro de acoes: so no banco do dono, nunca no repositorio (publico)
+perenes*.json
+__pycache__/

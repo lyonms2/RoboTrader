@@ -32,6 +32,7 @@ jobs:
           fi
           # aceita o endereco com http, com barra no final ou sem https://; redirecionamento conta como erro
           H="${SITE_URL#*://}"; H="${H%%/*}"; H="$(printf %s "$H" | tr -d '[:space:]')"
-          code=$(curl -sS --max-time 60 --retry 2 --retry-delay 10 -o resposta.txt -w '%{http_code}' \
+          code=$(curl -sS --max-time 60 --retry 2 --retry-delay 10 -o /dev/null -w '%{http_code}' \
             -H "Authorization: Bearer $CRON_SECRET" "https://$H/api/cron")
-          echo "HTTP $code"; head -c 400 resposta.txt; [ "$code" = 200 ]
+          # so o codigo: a resposta traz posicoes do dono e o log deste repositorio e publico
+          echo "HTTP $code"; [ "$code" = 200 ]

@@ -201,6 +201,8 @@ export type FinanceDoc = {
   usdbrl: number | null; // dolar (PTAX venda do BC)
   cdi: { d: string[]; v: number[] }; // CDI diario (% ao dia), datas AAAA-MM-DD
   ipca12m: number | null; ipcaRef: string | null;
+  ipcaM?: { m: string[]; v: number[] }; // IPCA de cada mes (%), AAAA-MM, ultimos ~15 meses
+  usd?: { d: string[]; v: number[] }; // dolar PTAX venda por dia, ultimos ~2 anos (resultado dos robos em reais)
   tesouro: { date: string; at: number; titles: TesouroTitle[] } | null;
   quotes: Record<string, FinQuote>;
   errors: string[];

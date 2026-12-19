@@ -1,0 +1,26 @@
+/* Patrimonio > Crescimento (amostra aprovada em 19/12/2026) */
+.cg p { margin: 0; }
+.cg .cg-num { font-size: 30px; line-height: 1.2; font-weight: 800; letter-spacing: -.8px; font-variant-numeric: tabular-nums; }
+.cg-pos { color: var(--pos); } .cg-neg { color: var(--neg); }
+.cg .cg-sub, .cg .cg-desde { margin-top: 2px; font-size: var(--fs-sm); color: var(--text-3); }
+.cg .cg-obs { margin-top: 10px; font-size: var(--fs-xs); line-height: 1.5; color: var(--text-3); }
+.cg-sub button, .cg-desde button { padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.cg-barra { display: flex; gap: 2px; height: 18px; margin: 14px 0 10px; border-radius: 5px; overflow: hidden; } .cg-barra i { flex-basis: 0; min-width: 2px; }
+.cg .g { background: var(--info); } .cg .r { background: var(--pos); } .cg .menos { background: var(--neg); }
+.cg-k { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; }
+.cg-lin { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-soft); font-size: var(--fs-md); } .cg-lin b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cg-reg { margin-top: 11px; } .cg-reg > div:first-child { display: flex; justify-content: space-between; font-size: var(--fs-md); } .cg-reg b { font-variant-numeric: tabular-nums; }
+.cg-tri { height: 8px; margin-top: 4px; border-radius: 4px; background: var(--surface-3); overflow: hidden; } .cg-tri i { display: block; height: 100%; border-radius: 4px; }
+.cg-tri .i { background: var(--text-3); } .cg-tri .c { background: var(--accent); } .cg-tri .d { background: var(--info); }
+.cg-aviso { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 12px 14px; border: 1px solid var(--warn); border-radius: var(--r-lg); background: var(--warn-soft); font-size: var(--fs-sm); } .cg-aviso p { flex: 1 1 260px; }
+.cg-ctrl { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 14px; } .cg-ctrl label { font-size: var(--fs-md); color: var(--text); }
+.cg-ctrl input { flex: 1 1 200px; max-width: none; min-height: 36px; padding: 0; border: 0; background: none; accent-color: var(--accent); } .cg-ctrl b { min-width: 84px; text-align: right; font-size: 18px; font-variant-numeric: tabular-nums; }
+.cg-cen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 14px; } .cg-cen > div { padding: 10px; border-radius: var(--r-md); background: var(--surface-2); min-width: 0; }
+.cg-cen span { display: block; font-size: var(--fs-xs); color: var(--text-3); } .cg-cen .on span { color: var(--accent); } .cg-cen b { font-size: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cg-graf { display: block; width: 100%; } .cg-graf line { stroke: var(--line); } .cg-graf text { fill: var(--text-3); font-size: 12px; }
+.cg-graf polygon { fill: var(--accent-soft); } .cg-graf polyline { fill: none; } .cg-graf .med { stroke: var(--accent); stroke-width: 2.2; } .cg-graf .so { stroke: var(--info); stroke-width: 1.6; stroke-dasharray: 6 4; } .cg-graf circle { fill: var(--accent); }
+.cg .cg-frase { margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); font-size: var(--fs-md); line-height: 1.5; }
+.cg-tab { width: 100%; border-collapse: collapse; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.cg-tab th, .cg-tab td { padding: 9px 0 9px 10px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; text-transform: none; letter-spacing: 0; } .cg-tab thead th { font-size: var(--fs-xs); color: var(--text-3); font-weight: 600; }
+.cg-tab th:first-child { padding-left: 0; text-align: left; white-space: normal; color: var(--text); } .cg-tab tbody th { font-size: var(--fs-md); font-weight: 600; } .cg-tab small { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--text-3); }
+@media (min-width: 900px) { .cg-cen b { font-size: 19px; } .cg-cen > div { padding: 10px 14px; } }

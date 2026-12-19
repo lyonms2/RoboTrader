@@ -44,8 +44,8 @@ export default function Crescimento({ hist, live, months, setup, fin, start, rob
       {start && <p className="cg-desde">A conta começa em {dia(start)}. <button type="button" onClick={() => void comecar(null)}>Usar todo o histórico</button></p>}
       <Chega ini={live.net - (live.byGroup.bens ?? 0)} months={months} temMeta={!!setup.accounts?.length} />
       {robos && <Robos r={robos} fin={fin} />}
-      <Note>Imóveis e veículos ficam fora, porque o valor deles é informado por você. &quot;O dinheiro rendeu&quot; soma a variação diária dos investimentos e os lançamentos da categoria Rendimentos.
-        Uma mudança grande demais para um dia conta como dinheiro que entrou ou saiu. &quot;Você guardou&quot; é o resto: o que sobrou, dívida paga e cadastros novos.
+      <Note>Imóveis e veículos ficam fora, porque o valor deles é informado por você. &quot;O dinheiro rendeu&quot; soma a variação diária dos investimentos e os juros e proventos lançados em Rendimentos. Aluguel conta como dinheiro guardado.
+        Uma mudança grande demais para um dia conta como dinheiro que entrou ou saiu; um aporte ou uma retirada pequena, sem lançamento ligado, pode se misturar ao rendimento. &quot;Você guardou&quot; é o resto: o que sobrou, dívida paga e cadastros novos.
         CDI, IPCA e dólar vêm do Banco Central; o IPCA do mês ainda não divulgado usa a média de 12 meses. Tudo antes do imposto. Passado não garante futuro. Não é recomendação de investimento.</Note>
     </div>
   );

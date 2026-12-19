@@ -31,9 +31,17 @@ h = [10000, 13000, 10000, 13000].map((v, i) => foto(i, { rendafixa: v }));
 eq('vai e volta', [C.origem(h, null, {}, null).rendeu, C.origem(h, null, {}, null).guardou], [0, 3000]);
 // acao que cai e proventos
 h = [foto(0, { acoes: 10000, conta: 0 }), foto(1, { acoes: 9700, conta: 80 })];
-o = C.origem(h, null, lanc(G(1, 80, 'receita', 'Rendimentos', { io: 'in' })), null);
+o = C.origem(h, null, lanc(G(1, 80, 'receita', 'Rendimentos', { io: 'in', desc: 'JUROS SOBRE CAPITAL' })), null);
 perto('queda mais provento', o.rendeu, -220);
 perto('provento nao e dinheiro guardado', o.guardou, 0);
+// aluguel na categoria Rendimentos: e dinheiro que entrou, nao rendimento dos investimentos
+h = [foto(0, { reserva: 10000, conta: 0 }), foto(1, { reserva: 10005, conta: 400 })];
+o = C.origem(h, null, lanc(G(1, 400, 'receita', 'Rendimentos', { io: 'in', desc: 'Aluguel' })), null);
+perto('aluguel nao rende', o.rendeu, 5); perto('aluguel e guardado', o.guardou, 400); perto('aluguel fora do retorno', o.ret, 0.0005, 1e-9);
+// trocar dolar por cripto na carteira
+o = C.origem([foto(0, { dolar: 9914, cripto: 56 }), foto(1, { dolar: 9722, cripto: 230 })], null, {}, null);
+eq('troca na carteira', [Math.round(o.rendeu), Math.round(o.guardou)], [-18, 0]);
+eq('deposito na carteira', C.origem([foto(0, { dolar: 9900 }), foto(1, { dolar: 10900 })], null, {}, null).rendeu, 0);
 // bens fora; divida paga conta como guardado
 h = [foto(0, { conta: 1000, bens: 50000 }, 5000), foto(1, { conta: 1000, bens: 90000 }, 4000)];
 o = C.origem(h, null, {}, null);

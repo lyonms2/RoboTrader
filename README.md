@@ -116,7 +116,7 @@ Ferramenta educacional. **Não é recomendação de investimento.**
 
 Aba em Patrimônio → Crescimento. As contas estão em [`lib/crescimento.ts`](lib/crescimento.ts) e partem das fotos diárias do patrimônio (`patrimonio_history`), sem imóveis e veículos:
 
-- **De onde veio a mudança:** rendeu = variação diária dos investimentos + lançamentos da categoria Rendimentos. Mudança grande demais para um dia é dinheiro que entrou ou saiu. Guardou = o resto.
+- **De onde veio a mudança:** rendeu = variação diária dos investimentos + juros e proventos lançados em Rendimentos (aluguel não). Dólar e cripto da carteira contam juntos. Mudança grande demais para um dia é dinheiro que entrou ou saiu. Guardou = o resto.
 - **Está valendo a pena?** Rendimento dos investimentos contra IPCA (série 433) e CDI (série 12) do mesmo período, com 30 dias ou mais de histórico.
 - **Onde você chega:** 2%, 4% e 6% ao ano acima da inflação, em dinheiro de hoje.
 - **Robôs contra o CDI** (só o dono): resultado em reais, com a variação do dólar (série 1).

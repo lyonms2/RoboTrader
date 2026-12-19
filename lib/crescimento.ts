@@ -13,7 +13,8 @@ export const MIN_PCT = 30; // a comparacao em % so aparece com um mes de histori
 
 // Quanto cada classe costuma render num dia, no maximo. Mudou mais que isso = dinheiro que entrou, saiu ou foi corrigido
 const MOVE: Partial<Record<FinGroup, number>> = { reserva: 0.02, rendafixa: 0.02, acoes: 0.08, fiis: 0.05, outro: 0.1, dolar: 0.04, cripto: 0.25 };
-const CLASSES = Object.keys(MOVE) as FinGroup[];
+// Dolar e cripto andam juntos: trocar um pelo outro na carteira nao e ganho nem perda
+const CLASSES: FinGroup[][] = [["reserva"], ["rendafixa"], ["acoes"], ["fiis"], ["outro"], ["dolar", "cripto"]];
 
 export type Salto = { de: string; dia: string; v: number };
 export type Origem = {
@@ -23,8 +24,10 @@ export type Origem = {
   salto: Salto | null; // maior mudanca de um dia que os lancamentos nao explicam
 };
 
-// Dinheiro que rendeu e caiu na conta (proventos, juros): receitas da categoria Rendimentos
-const recebidos = (months: Record<string, MonthDoc>) => Object.values(months).flatMap((m) => m.items).filter((g) => g.cat === "Rendimentos" && g.tipo === "receita" && !g.card && !g.inv);
+// Dinheiro que rendeu e caiu na conta: receitas da categoria Rendimentos com nome de juros ou provento. Aluguel e outras
+// entradas guardadas nessa categoria nao vem dos investimentos daqui (os imoveis estao fora)
+const PROVENTO = /rendiment|juros|dividendo|provento|\bjcp\b|\bjscp\b|cupom/i;
+const recebidos = (months: Record<string, MonthDoc>) => Object.values(months).flatMap((m) => m.items).filter((g) => g.cat === "Rendimentos" && PROVENTO.test(g.desc) && g.tipo === "receita" && !g.card && !g.inv);
 
 export function origem(hist: NetWorthDoc[], live: NetWorthDoc | null, months: Record<string, MonthDoc>, start?: string | null, maxDias = 365): Origem | null {
   const todos = [...hist.filter((h) => h.day !== live?.day), ...(live ? [live] : [])].filter((h) => h.byGroup && !h.partial?.length).sort((a, b) => a.day.localeCompare(b.day));
@@ -45,12 +48,12 @@ export function origem(hist: NetWorthDoc[], live: NetWorthDoc | null, months: Re
     const aporte = ligados.filter((g) => no(g.d)).reduce((s, g) => s + g.v, 0) > 0;
     let r = 0, base = 0;
     for (const c of CLASSES) {
-      const de = v(a, c), d = v(b, c) - de;
+      const de = c.reduce((s, g) => s + v(a, g), 0), d = c.reduce((s, g) => s + v(b, g), 0) - de;
       base += Math.max(0, de);
       if (!(de > 0)) continue;
       // num dia de aporte ligado, a renda fixa so conta o que cabe num rendimento comum
-      const lim = MOVE[c]! * Math.sqrt(dias) * (aporte && (c === "reserva" || c === "rendafixa") ? 0.1 : 1);
-      if (Math.abs(d) <= lim * de) r += d;
+      const lim = c.reduce((s, g) => s + MOVE[g]! * Math.max(0, v(a, g)), 0) * Math.sqrt(dias) * (aporte && (c[0] === "reserva" || c[0] === "rendafixa") ? 0.1 : 1);
+      if (Math.abs(d) <= lim) r += d;
     }
     r += prov.filter((g) => no(g.d)).reduce((s, g) => s + g.v, 0);
     rendeu += r;

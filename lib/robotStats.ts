@@ -100,7 +100,7 @@ export const referenceOf = (symbol: string, reentry: boolean) => REF[symbol]?.[r
 
 // Saude: a estrategia ainda se comporta como no backtest? Compara a situacao atual com os piores momentos testados.
 export function health(s: RobotStats, ref: Reference | null) {
-  if (!ref) return { level: "ok" as const, label: "Sem referencia", reasons: [] as string[] };
+  if (!ref) return { level: "ok" as const, label: "Sem referência", reasons: [] as string[] };
   const bad: string[] = [];
   const warn: string[] = [];
   const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -116,6 +116,6 @@ export function health(s: RobotStats, ref: Reference | null) {
   if (s.last12 && s.last12.strat < 0 && s.last12.strat < s.last12.bh - 0.3)
     warn.push(`ultimos 12 meses: robo ${pct(s.last12.strat)} contra ${pct(s.last12.bh)} de so segurar`);
   if (bad.length) return { level: "bad" as const, label: "Fora do esperado", reasons: [...bad, ...warn] };
-  if (warn.length) return { level: "warn" as const, label: "Atencao", reasons: warn };
+  if (warn.length) return { level: "warn" as const, label: "Atenção", reasons: warn };
   return { level: "ok" as const, label: "Dentro do esperado", reasons: [] };
 }

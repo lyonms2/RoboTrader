@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { curvaCarteira } from "@/lib/carteiraRobo";
 import type { AppConfig, LatestDoc } from "@/lib/types";
+import Note from "../Note";
 
 const pct = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`;
 const dia = (t: number) => new Date(t).toLocaleDateString("pt-BR", { month: "2-digit", year: "numeric", timeZone: "UTC" });
@@ -10,10 +11,11 @@ const dia = (t: number) => new Date(t).toLocaleDateString("pt-BR", { month: "2-d
 export default function CarteiraRobo({ latest, cfg, teste }: { latest: LatestDoc[]; cfg: AppConfig; teste?: boolean }) {
   const c = curvaCarteira(latest.map((l) => ({ symbol: l.symbol, curva: l.curva })), cfg.weights);
   const [hov, setHov] = useState<number | null>(null);
+  const [comTeste, setComTeste] = useState(false);
   if (!c) return null;
   const W = 640, H = 220;
   const lg = (v: number) => Math.log(v);
-  const v = teste && c.v && c.venda ? c.v : null;
+  const temTeste = !!teste && !!c.v && !!c.venda, v = temTeste && comTeste ? c.v! : null;
   const vals = [...c.s, ...c.h, ...(v ?? [])].map(lg);
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const x = (i: number) => (i / (c.t.length - 1)) * W;
@@ -23,15 +25,14 @@ export default function CarteiraRobo({ latest, cfg, teste }: { latest: LatestDoc
   const i = hov ?? c.t.length - 1;
   const pesos = c.moedas.map((s) => `${s.replace("USDT", "")} ${Math.round((cfg.weights[s] ?? 0) * 100)}%`).join(" · ");
   return (
-    <section className="card carteira-robo">
-      <div className="card-head"><h2>Carteira do robô</h2><span className="muted small">{pesos} · desde {dia(c.t[0])}</span></div>
+    <div className="carteira-robo sw-res">
+      <p className="sw-txt">Se a regra fosse seguida à risca desde {dia(c.t[0])}, com {pesos}.</p>
       <div className="cr-kpis">
-        <div><span>Estratégia</span><b>{pct(c.estr.total)}</b><small>{pct(c.estr.cagr)} ao ano · queda máx. {pct(c.estr.mdd)}</small></div>
+        <div><span>Regra do robô</span><b>{pct(c.estr.total)}</b><small>{pct(c.estr.cagr)} ao ano · queda máx. {pct(c.estr.mdd)}</small></div>
         <div><span>Comprar e segurar</span><b>{pct(c.seg.total)}</b><small>{pct(c.seg.cagr)} ao ano · queda máx. {pct(c.seg.mdd)}</small></div>
-        {v && <div className="cr-teste"><span>Com a venda nas quedas (teste)</span><b>{pct(c.venda!.total)}</b><small>{pct(c.venda!.cagr)} ao ano · queda máx. {pct(c.venda!.mdd)} · sem recorde {c.venda!.semRecorde} dias</small></div>}
-        <div><span>Maior tempo sem recorde</span><b>{c.estr.semRecorde} dias</b><small>segurando: {c.seg.semRecorde} dias</small></div>
+        {v && <div className="cr-teste"><span>Com o teste de venda</span><b>{pct(c.venda!.total)}</b><small>{pct(c.venda!.cagr)} ao ano · queda máx. {pct(c.venda!.mdd)}</small></div>}
       </div>
-      <div className="cr-leg"><span><i className="cr-s" />Estratégia {pct(c.s[i] - 1)}</span><span><i className="cr-h" />Comprar e segurar {pct(c.h[i] - 1)}</span>{v && <span><i className="cr-v" />Com venda (teste) {pct(v[i] - 1)}</span>}<span className="muted">{dia(c.t[i])}</span></div>
+      <div className="cr-leg"><span><i className="cr-s" />Regra {pct(c.s[i] - 1)}</span><span><i className="cr-h" />Comprar e segurar {pct(c.h[i] - 1)}</span>{v && <span><i className="cr-v" />Com o teste de venda {pct(v[i] - 1)}</span>}<span className="muted">{dia(c.t[i])}</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} className="chart cr-chart" role="img" aria-label={`Curva da carteira: estratégia ${pct(c.estr.total)}, comprar e segurar ${pct(c.seg.total)} desde ${dia(c.t[0])}`}
         onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHov(Math.max(0, Math.min(c.t.length - 1, Math.round(((e.clientX - r.left) / r.width) * (c.t.length - 1))))); }}
         onMouseLeave={() => setHov(null)}>
@@ -41,8 +42,9 @@ export default function CarteiraRobo({ latest, cfg, teste }: { latest: LatestDoc
         <path d={linha(c.s)} className="cr-s" />
         {hov !== null && <line x1={x(hov)} x2={x(hov)} y1={0} y2={H} className="cross" />}
       </svg>
-      <p className="muted small">Simulação com a regra de cada moeda sobre os candles diários que o robô usa: exposição do dia anterior, taxa de 0,1% por troca,
-        sem funding dos perpétuos (operando em perpétuo, o resultado real fica abaixo). Escala proporcional.{v ? " A linha de teste soma a venda nas quedas (só você vê; ninguém é avisado)." : ""} Passado não garante o futuro.</p>
-    </section>
+      {temTeste && <label className="fichas-filtro small"><input type="checkbox" checked={comTeste} onChange={(e) => setComTeste(e.target.checked)} /> Mostrar o teste de venda nas quedas</label>}
+      <Note>Simulação sobre os candles diários, com a exposição do dia anterior e 0,1% de taxa por troca, sem a taxa de financiamento dos contratos perpétuos (neles, o resultado real fica abaixo).
+        A regra chegou a ficar {c.estr.semRecorde} dias sem recorde; quem só segurou, {c.seg.semRecorde}. Escala proporcional. Passado não garante o futuro.</Note>
+    </div>
   );
 }

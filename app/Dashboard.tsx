@@ -25,9 +25,8 @@ import { ShowCrypto } from "./cryptoPref";
 import { CRYPTO_TABS, Modal, TabId, ago, fmt, priceOf } from "./dash/util";
 import { Overview } from "./dash/Overview";
 import type { Money } from "./planoData";
-import { AssetCard, Performance, RoboResumo } from "./dash/Robo";
+import Swing from "./dash/Swing";
 import { separaPicos } from "@/lib/picos";
-import CarteiraRobo from "./dash/CarteiraRobo";
 import DayTrade from "./dash/DayTrade";
 import QuatroHoras from "./dash/QuatroHoras";
 import type { DayTradeDoc } from "@/lib/daytrade";
@@ -71,7 +70,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
   const [fichas, setFichas] = useState<FichaDoc | null>(demo?.fichas ?? null);
   const [candidates, setCandidates] = useState<CandidatesDoc | null>(demo?.candidates ?? null);
   const [daytrade, setDaytrade] = useState<DayTradeDoc | null>(demo?.daytrade ?? null);
-  const [robo, setRobo] = useState<"swing" | "quatro" | "day">("swing");
+  const [robo, setRobo] = useState<"swing" | "quatro" | "day" | "fichas">("swing");
   const [quatro, setQuatro] = useState<QuatroDoc | null>(demo?.quatro ?? null);
   const [finance, setFinance] = useState<FinanceDoc | null>(demo?.finance ?? null);
   const [nwHist, setNwHist] = useState<NetWorthDoc[]>(demo?.nwHist ?? []);
@@ -443,6 +442,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
             <button type="button" role="tab" aria-selected={robo === "swing"} onClick={() => setRobo("swing")}>Swing</button>
             <button type="button" role="tab" aria-selected={robo === "quatro"} onClick={() => setRobo("quatro")}>4 horas</button>
             <button type="button" role="tab" aria-selected={robo === "day"} onClick={() => setRobo("day")}>Day trade</button>
+            <button type="button" role="tab" aria-selected={robo === "fichas"} onClick={() => setRobo("fichas")}>Tokens</button>
           </div>
         )}
         {tab === "sinais" && !member && robo === "day" && <DayTrade doc={daytrade} />}
@@ -451,21 +451,12 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
           <>
             {member && <p className="banner">Estudo educacional: mostra como a regra do robô (média longa + HMA, com valores próprios para cada moeda) se comportou e onde está cada moeda em relação a ela.
               Não é recomendação de compra ou venda.</p>}
-            {!latest.length && <p className="muted">Nenhum sinal ainda. Em Cripto, clique em &quot;Atualizar&quot;.</p>}
-            <RoboResumo latest={latest} cfg={eff} prices={prices} study={member} />
-            <CarteiraRobo latest={latest} cfg={eff} teste={!member} />
-            <div className="grid">
-              {[...latest].sort((a, b) => SYMBOLS.indexOf(a.symbol) - SYMBOLS.indexOf(b.symbol)).map((l) => (
-                <AssetCard key={l.symbol} l={l} cfg={eff} prices={prices} study={member} />
-              ))}
-            </div>
+            <Swing latest={latest} cfg={eff} trades={trades} prices={prices} study={member} />
             {/* Outras moedas para o robo: escondido ate dar para trocar as moedas do robo pela tela */}
             {SHOW_CANDIDATES && <CandidatesCard doc={candidates} />}
-            {/* resultado real x estrategia e as fichas dos tokens ficam junto do robo */}
-            {!member && <Performance cfg={eff} latest={latest} trades={trades} prices={prices} />}
-            <div id="fichas"><FichasCard fichas={fichas} /></div>
           </>
         )}
+        {tab === "sinais" && canRobo && (member || robo === "fichas") && <FichasCard fichas={fichas} />}
         {tab === "ajuda" && <Manual member={member} robo={canRobo} crypto={showCrypto} />}
         {tab === "financas" && <FinanceCard dono={role === "owner" && !support} nwHist={nwShown} carteira={showCrypto ? walletHistory : SEM_CARTEIRA} robos={role === "owner" && !support ? { cfg: eff, latest, trades, prices: prices.values, daytrade, quatro } : undefined}
           view={finView} onView={goFin} cfg={cfg} fin={finance} wallet={walletOk ? wallet : null} spend={spend} debt={debt} months={months} setup={gSetup}

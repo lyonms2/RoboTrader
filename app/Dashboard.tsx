@@ -29,7 +29,9 @@ import { AssetCard, Performance, RoboResumo } from "./dash/Robo";
 import { separaPicos } from "@/lib/picos";
 import CarteiraRobo from "./dash/CarteiraRobo";
 import DayTrade from "./dash/DayTrade";
+import QuatroHoras from "./dash/QuatroHoras";
 import type { DayTradeDoc } from "@/lib/daytrade";
+import type { QuatroDoc } from "@/lib/quatro";
 import { TradeForm, TradesTable } from "./dash/Trades";
 import { ConfigForm, MemberConfigForm } from "./dash/ConfigForms";
 import { MembersAdmin, MyAccount } from "./dash/Members";
@@ -51,7 +53,7 @@ const Manual = dynamic(() => import("./Manual"), { loading: loadingTab });
 // Dados de exemplo para conferir o visual sem login (so usado em paginas de teste locais)
 export type Demo = {
   cfg: AppConfig; latest: LatestDoc[]; trades: (TradeDoc & { id: string })[]; wallet: WalletDoc | null;
-  walletHistory: WalletHistoryDoc[]; fichas: FichaDoc | null; daytrade?: DayTradeDoc | null; candidates?: CandidatesDoc | null; finance?: FinanceDoc | null;
+  walletHistory: WalletHistoryDoc[]; fichas: FichaDoc | null; daytrade?: DayTradeDoc | null; quatro?: QuatroDoc | null; candidates?: CandidatesDoc | null; finance?: FinanceDoc | null;
   months?: Record<string, MonthDoc>; setup?: GastosSetup; nwHist?: NetWorthDoc[];
   member?: boolean; // demo vista como membro
   until?: number; // demo: vencimento da assinatura do membro
@@ -68,7 +70,8 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
   const [fichas, setFichas] = useState<FichaDoc | null>(demo?.fichas ?? null);
   const [candidates, setCandidates] = useState<CandidatesDoc | null>(demo?.candidates ?? null);
   const [daytrade, setDaytrade] = useState<DayTradeDoc | null>(demo?.daytrade ?? null);
-  const [robo, setRobo] = useState<"swing" | "day">("swing");
+  const [robo, setRobo] = useState<"swing" | "quatro" | "day">("swing");
+  const [quatro, setQuatro] = useState<QuatroDoc | null>(demo?.quatro ?? null);
   const [finance, setFinance] = useState<FinanceDoc | null>(demo?.finance ?? null);
   const [nwHist, setNwHist] = useState<NetWorthDoc[]>(demo?.nwHist ?? []);
   const [months, setMonths] = useState<Record<string, MonthDoc>>(demo?.months ?? {});
@@ -209,6 +212,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
     const u7 = role === "member" ? none : onSnapshot(doc(db(), owner ? "fichas/main" : "fichas_pub/main"), (s) => setFichas(s.exists() ? (s.data() as FichaDoc) : null), () => setFichas(null));
     const u8 = !owner ? none : onSnapshot(doc(db(), "candidates/main"), (s) => setCandidates(s.exists() ? (s.data() as CandidatesDoc) : null), onErr);
     const uDt = !owner ? none : onSnapshot(doc(db(), "daytrade/main"), (s) => setDaytrade(s.exists() ? (s.data() as DayTradeDoc) : null), () => setDaytrade(null));
+    const uQ = !owner ? none : onSnapshot(doc(db(), "daytrade/quatro"), (s) => setQuatro(s.exists() ? (s.data() as QuatroDoc) : null), () => setQuatro(null));
     const u9 = onSnapshot(doc(db(), P("finance/main")), (s) => setFinance(s.exists() ? (s.data() as FinanceDoc) : null), onErr);
     // Gastos: config/gastos-AAAA-MM (um por mes) e config/gastos-setup
     const u10 = onSnapshot(query(collection(db(), P("config")), where(documentId(), ">=", "gastos-"), where(documentId(), "<", "gastos-\uf8ff")), (s) => {
@@ -222,7 +226,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
       setGSetup(st);
     }, onErr);
     const u11 = monthly<NetWorthDoc>("patrimonio_history", 60, 1500, setNwHist);
-    return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7(); u8(); u9(); uDt(); u10(); u11(); };
+    return () => { u1(); u2(); u3(); u4(); u5(); u6(); u7(); u8(); u9(); uDt(); uQ(); u10(); u11(); };
   }, [user, demo, role, support]);
 
   // Financas (cotacoes, CDI, Tesouro) numa chamada separada: o arquivo do Tesouro e grande e nao pode atrasar os sinais
@@ -436,10 +440,12 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
         {tab === "sinais" && !member && (
           <div className="pat-sub" role="tablist" aria-label="Tipo de robô">
             <button type="button" role="tab" aria-selected={robo === "swing"} onClick={() => setRobo("swing")}>Swing</button>
+            <button type="button" role="tab" aria-selected={robo === "quatro"} onClick={() => setRobo("quatro")}>4 horas</button>
             <button type="button" role="tab" aria-selected={robo === "day"} onClick={() => setRobo("day")}>Day trade</button>
           </div>
         )}
         {tab === "sinais" && !member && robo === "day" && <DayTrade doc={daytrade} />}
+        {tab === "sinais" && !member && robo === "quatro" && <QuatroHoras doc={quatro} />}
         {tab === "sinais" && canRobo && (member || robo === "swing") && (
           <>
             {member && <p className="banner">Estudo educacional: mostra como a regra do robô (média longa + HMA, com valores próprios para cada moeda) se comportou e onde está cada moeda em relação a ela.

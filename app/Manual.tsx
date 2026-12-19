@@ -281,7 +281,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
     ] },
     { title: "Robô e tokens, Operações manuais", owner: true, steps: [
       "Robô e tokens: os sinais do robô, o \"Real x estratégia\" (seu resultado comparado com seguir a regra à risca) e as fichas dos tokens.",
-      "Na aba Swing ficam os sinais de sempre. Na aba Day trade, uma regra de um dia só roda no papel, sem dinheiro: entra às 7h quando a moeda subiu mais que o normal de um dia inteiro e sai às 21h. O placar junta 20 operações antes de qualquer decisão.",
+      "Na aba Swing ficam os sinais de sempre. Na aba Day trade, uma regra de um dia só roda no papel, sem dinheiro: entra às 7h quando a moeda subiu mais que o normal de um dia inteiro e sai às 21h. Na aba 4 horas, outra regra roda no papel: compra quando o preço rompe para cima numa tendência de alta e sai quando perde a média de 5 dias. Cada placar junta 20 operações antes de qualquer decisão.",
       "Operações manuais: registre compras e vendas feitas fora das carteiras; elas entram no \"Real x estratégia\".",
     ] },
   ] },

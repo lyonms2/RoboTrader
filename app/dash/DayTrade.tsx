@@ -6,12 +6,12 @@ import Note from "../Note";
 import { ago, fmtPx } from "./util";
 
 const DIA = 86_400_000;
-const pct = (v: number, d = 1, sinal = true) => `${sinal && v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
+export const pct = (v: number, d = 1, sinal = true) => `${sinal && v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
 // o normal e guardado em retorno log: aqui vira a alta que o preco precisa passar
 const alta = (normal: number) => Math.expm1(normal);
-const moeda = (s: string) => s.replace("USDT", "");
+export const moeda = (s: string) => s.replace("USDT", "");
 const data = (t: number) => new Date(t).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" });
-const cor = (v: number) => (v > 0 ? "dt-pos" : v < 0 ? "dt-neg" : "");
+export const cor = (v: number) => (v > 0 ? "dt-pos" : v < 0 ? "dt-neg" : "");
 const ESTADO = { aguardando: ["espera as 7h", "neutral"], fora: ["fora hoje", "neutral"], comprado: ["comprado no papel", "pos"], encerrado: ["já saiu", "info"] } as const;
 
 function titulo(hoje: HojeDt[]): string {
@@ -25,7 +25,6 @@ export default function DayTrade({ doc }: { doc: DayTradeDoc | null }) {
   const p = placarDt(doc?.ops ?? []);
   const hojeT = Math.floor(Date.now() / DIA) * DIA;
   const hoje = (doc?.hoje ?? []).filter((h) => h.dia === hojeT);
-  const falta = Math.max(0, REGRA_DT.meta - p.n);
   return (
     <div className="pat-part dt">
       <div className="dv-hero">
@@ -44,23 +43,7 @@ export default function DayTrade({ doc }: { doc: DayTradeDoc | null }) {
         ); })}
       </Card></Section>}
 
-      <Section title="Placar" action={<span>desde {data(REGRA_DT.desde)}</span>}>
-        <div className="dv-stats">
-          <div><span>Resultado no papel</span><b className={cor(p.total)}>{p.n ? pct(p.total) : "—"}</b><small>capital dividido em 3 moedas</small></div>
-          <div><span>Operações</span><b>{p.n} de {REGRA_DT.meta}</b><small>{p.abertas ? `${p.abertas} aberta${p.abertas > 1 ? "s" : ""} agora` : "nenhuma aberta"}</small></div>
-          <div><span>Maior queda</span><b>{p.n ? pct(p.queda) : "—"}</b><small>do ponto mais alto</small></div>
-          <div><span>Melhor operação</span><b className={cor(p.melhor)}>{p.n ? pct(p.melhor) : "—"}</b><small>já com 0,05% por lado</small></div>
-        </div>
-        <Card>
-          <Progress value={Math.min(1, p.n / REGRA_DT.meta)} tone="accent" label={`${p.n} de ${REGRA_DT.meta} operações`} />
-          <p className="dv-obs dt-falta">{falta ? <>Faltam <b>{falta}</b> operações para avaliar. Nos testes, a regra fez cerca de {TESTES_DT.porMes} por mês, somando as três moedas.</> : <>As {REGRA_DT.meta} operações estão completas: dá para comparar com os testes. Ainda é uma amostra pequena.</>}</p>
-          <table className="dt-tab"><thead><tr><th /><th>No papel</th><th>Nos testes</th></tr></thead><tbody>
-            <tr><th>Média por operação</th><td className={cor(p.media)}>{p.n ? pct(p.media, 2) : "—"}</td><td>{pct(TESTES_DT.media, 2)}</td></tr>
-            <tr><th>Acerto</th><td>{p.n ? pct(p.acerto, 0, false) : "—"}</td><td>{pct(TESTES_DT.acerto, 0, false)}</td></tr>
-            <tr><th>Pior operação</th><td>{p.n ? pct(p.pior) : "—"}</td><td>{pct(TESTES_DT.pior)}</td></tr>
-          </tbody></table>
-        </Card>
-      </Section>
+      <PlacarPapel p={p} regra={REGRA_DT} testes={TESTES_DT} />
 
       <Section title="Operações" count={doc?.ops.length || undefined}>
         <Card flush>{doc?.ops.length ? doc.ops.map((o) => <Linha key={`${o.dia}_${o.symbol}`} o={o} />)
@@ -96,3 +79,28 @@ const Linha = ({ o }: { o: OpDt }) => (
     <small>subiu {pct(o.forca)} · normal {pct(alta(o.normal), 1, false)}</small>
   </div>
 );
+
+type Placar = { n: number; abertas: number; acerto: number; media: number; pior: number; melhor: number; total: number; queda: number };
+// Placar ao lado dos testes: o mesmo para o day trade e para a estrategia de 4 horas
+export function PlacarPapel({ p, regra, testes }: { p: Placar; regra: { desde: number; meta: number }; testes: { porMes: number; media: number; acerto: number; pior: number } }) {
+  const falta = Math.max(0, regra.meta - p.n);
+  return (
+    <Section title="Placar" action={<span>desde {data(regra.desde)}</span>}>
+      <div className="dv-stats">
+        <div><span>Resultado no papel</span><b className={cor(p.total)}>{p.n ? pct(p.total) : "—"}</b><small>capital dividido em 3 moedas</small></div>
+        <div><span>Operações</span><b>{p.n} de {regra.meta}</b><small>{p.abertas ? `${p.abertas} aberta${p.abertas > 1 ? "s" : ""} agora` : "nenhuma aberta"}</small></div>
+        <div><span>Maior queda</span><b>{p.n ? pct(p.queda) : "—"}</b><small>do ponto mais alto</small></div>
+        <div><span>Melhor operação</span><b className={cor(p.melhor)}>{p.n ? pct(p.melhor) : "—"}</b><small>já com 0,05% por lado</small></div>
+      </div>
+      <Card>
+        <Progress value={Math.min(1, p.n / regra.meta)} tone="accent" label={`${p.n} de ${regra.meta} operações`} />
+        <p className="dv-obs dt-falta">{falta ? <>Faltam <b>{falta}</b> operações para avaliar. Nos testes, a regra fez cerca de {testes.porMes} por mês, somando as três moedas.</> : <>As {regra.meta} operações estão completas: dá para comparar com os testes. Ainda é uma amostra pequena.</>}</p>
+        <table className="dt-tab"><thead><tr><th /><th>No papel</th><th>Nos testes</th></tr></thead><tbody>
+          <tr><th>Média por operação</th><td className={cor(p.media)}>{p.n ? pct(p.media, 2) : "—"}</td><td>{pct(testes.media, 2)}</td></tr>
+          <tr><th>Acerto</th><td>{p.n ? pct(p.acerto, 0, false) : "—"}</td><td>{pct(testes.acerto, 0, false)}</td></tr>
+          <tr><th>Pior operação</th><td>{p.n ? pct(p.pior) : "—"}</td><td>{pct(testes.pior)}</td></tr>
+        </tbody></table>
+      </Card>
+    </Section>
+  );
+}

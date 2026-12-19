@@ -133,8 +133,12 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
   const opDt = (n: number, symbol: string, entrada: number, ret: number | null, motivo: "dia" | "stop" | null = ret === null ? null : "dia") => ({ symbol, dia: d0 - n * 86_400_000, forca: 0.051, normal: 0.041, entrada, saida: ret === null ? null : entrada * (1 + ret + 0.001), motivo, ret });
   const daytrade = kind === "novo" ? null : { at: Date.now() - 600_000, ops: [opDt(0, "ETHUSDT", 1503.5, null), opDt(6, "SOLUSDT", 59.4, 0.029), opDt(6, "ETHUSDT", 1408.2, 0.016), opDt(19, "BTCUSDT", 83624, -0.006), opDt(33, "SOLUSDT", 63.1, -0.1014, "stop"), opDt(40, "ETHUSDT", 1322.6, 0.043)],
     hoje: [{ symbol: "BTCUSDT", dia: d0, forca: 0.029, normal: 0.045, preco: 47100, estado: "fora" as const }, { symbol: "ETHUSDT", dia: d0, forca: 0.05, normal: 0.042, preco: 1512.3, estado: "comprado" as const }, { symbol: "SOLUSDT", dia: d0, forca: -0.012, normal: 0.044, preco: 57.02, estado: "fora" as const }] };
+  const h0 = Math.floor(Date.now() / 14_400_000) * 14_400_000;
+  const op4 = (n: number, velas: number, symbol: string, entrada: number, ret: number | null, mao = 1) => ({ symbol, t: h0 - n * 14_400_000, entrada, mao, fim: ret === null ? null : h0 - (n - velas) * 14_400_000, saida: ret === null ? null : entrada * (1 + ret + 0.001), ret });
+  const quatro = kind === "novo" ? null : { at: Date.now() - 600_000, ops: [op4(7, 0, "ETHUSDT", 1466.2, null), op4(40, 12, "SOLUSDT", 58.1, -0.021, 0.92), op4(66, 31, "BTCUSDT", 44120, 0.067), op4(90, 9, "ETHUSDT", 1391.4, -0.018), op4(121, 15, "SOLUSDT", 55.3, -0.034, 0.88)],
+    agora: [{ symbol: "BTCUSDT", t: h0, preco: 47100, media: 46210, gatilho: 47480, longa: 45300, estado: "fora" as const }, { symbol: "ETHUSDT", t: h0, preco: 1512.3, media: 1471.8, gatilho: 1508.4, longa: 1402.5, estado: "comprado" as const }, { symbol: "SOLUSDT", t: h0, preco: 57.02, media: 57.9, gatilho: 59.6, longa: 61.35, estado: "fora" as const }] };
   return {
-    cfg: kind === "novo" ? cfg : cfgRobo, latest: robo.latest, trades: robo.trades.map((x, i) => ({ ...x, id: `d${i}` })), wallet: carteira, walletHistory: histCarteira, nwHist, fichas: robo.fichas, daytrade, months, setup, finance,
+    cfg: kind === "novo" ? cfg : cfgRobo, latest: robo.latest, trades: robo.trades.map((x, i) => ({ ...x, id: `d${i}` })), wallet: carteira, walletHistory: histCarteira, nwHist, fichas: robo.fichas, daytrade, quatro, months, setup, finance,
     ...(member ? { member: true, until: Date.now() + 4 * 86_400_000 } : {}),
   };
 }

@@ -13,6 +13,7 @@ import { refreshFinance } from "./finance";
 import { snapshotNetWorth } from "./patrimonioServer";
 import { refreshFichas } from "./fichas";
 import { refreshDayTrade } from "./daytradeServer";
+import { refreshQuatro } from "./quatroServer";
 import { isEvmAddress, walletAddresses } from "./addresses";
 
 const CHART_DAYS = 240;
@@ -154,7 +155,17 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
   } catch (e) {
     daytrade = { error: String(e) };
   }
-  if (official.length || forming.length || avisosDt.length) await notifyRef.set(notified);
+  // Estrategia de 4 horas no papel: separada, para uma falha nao parar a outra
+  let quatro: unknown = null;
+  let avisosQ: string[] = [];
+  try {
+    avisosQ = await refreshQuatro(db, now, notified);
+    quatro = { avisos: avisosQ.length };
+    if (avisosQ.length) await telegram(`${avisosQ.join("\n")}\n\nNenhum dinheiro foi usado. Nao e recomendacao de investimento.`);
+  } catch (e) {
+    quatro = { error: String(e) };
+  }
+  if (official.length || forming.length || avisosDt.length || avisosQ.length) await notifyRef.set(notified);
   let fichas: unknown = null;
   try {
     if (withFichas) fichas = await refreshFichas({ force: false, strategy: SYMBOLS.map((s) => s.replace("USDT", "")) });
@@ -184,5 +195,5 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
   } catch (e) {
     patrimonio = { error: String(e) };
   }
-  return { skipped: false, results, wallet, lighter, daytrade, fichas, candidates, finance, patrimonio };
+  return { skipped: false, results, wallet, lighter, daytrade, quatro, fichas, candidates, finance, patrimonio };
 }

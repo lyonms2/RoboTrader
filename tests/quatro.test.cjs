@@ -1,0 +1,34 @@
+// Estrategia de 4 horas no papel: regra congelada, sem olhar o futuro. Rodar: npm test
+const T = require(require('path').join(__dirname, '..', '.test-build', 'lib', 'quatro.js'));
+let ok = 0, bad = 0;
+const eq = (n, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) ok++; else { bad++; console.log('FALHOU', n, '| veio', JSON.stringify(a), '| esperado', JSON.stringify(b)); } };
+const H4 = T.H4, r4 = (x) => Math.round(x * 1e4) / 1e4, R = T.REGRA_4H, t0 = R.desde;
+eq('regra congelada', [R.curta, R.longa, R.desvios, R.oscilacao, R.alvo, R.custo, R.desde], [30, 300, 1, 180, 0.8, 0.0005, Date.UTC(2026, 11, 20)]);
+// 320 velas alternando 99 e 101 (media 100, desvio 1), terminando antes de t0; depois os precos do teste
+const base = Array.from({ length: 320 }, (_, i) => (i % 2 ? 99 : 101));
+const velas = (fim, b = base) => [...b, ...fim].map((c, i) => [t0 - b.length * H4 + i * H4, c, c, c, c]);
+const av = (fim, b) => { const v = velas(fim, b); return T.avaliar4h('ETHUSDT', v, v[v.length - 1][0] + H4); };
+let r = av([105, 110, 120, 90]);
+eq('entra no rompimento e sai abaixo da media, com custo', [r.ops.length, r.ops[0].entrada, r.ops[0].t, r.ops[0].saida, r4(r.ops[0].ret)], [1, 105, t0 + H4, 90, r4(90 / 105 - 1 - 0.001)]);
+eq('depois da saida: fora', r.agora.estado, 'fora');
+r = av([105, 110]);
+eq('aberta', [r.ops[0].ret, r.ops[0].fim, r.agora.estado], [null, null, 'comprado']);
+eq('mao menor quando oscila muito', r.ops[0].mao < 1 && r.ops[0].mao > 0.5, true);
+eq('alta pequena, sem romper: fora', av([100.5]).ops, []);
+eq('queda: fora (so compra)', av([80, 70]).ops, []);
+eq('rompe, mas abaixo da media longa: fora', av([105], Array.from({ length: 330 }, (_, i) => (i < 290 ? 200 : i % 2 ? 99 : 101))).ops, []);
+const v = velas([105]);
+eq('vela aberta nao decide', [T.avaliar4h('X', v, v[v.length - 1][0] + H4 - 1).ops.length, T.avaliar4h('X', v, v[v.length - 1][0] + H4 - 1).agora.preco], [0, 105]);
+eq('mudar o futuro nao muda a entrada', av([105, 50]).ops[0].entrada, av([105, 200]).ops[0].entrada);
+eq('janela que comeca no meio de uma alta nao inventa entrada', av([], Array.from({ length: 340 }, (_, i) => 100 + i + (i === 320 ? 40 : 0))).ops, []);
+eq('poucas velas: sem leitura', T.avaliar4h('X', velas([105]).slice(-200), t0 + 9 * H4), { ops: [], agora: null });
+const op = (n, s, ret, fim = n + 1, mao = 1) => ({ symbol: s, t: t0 + n * H4, entrada: 1, mao, fim: ret === null ? null : t0 + fim * H4, saida: ret === null ? null : 1 + ret, ret });
+eq('fechada nao e refeita', T.juntar4h([op(1, 'A', 0.02)], [op(1, 'A', 0.5)])[0].ret, 0.02);
+eq('aberta e atualizada', T.juntar4h([op(1, 'A', null)], [op(1, 'A', 0.01)])[0].ret, 0.01);
+eq('antiga fora da janela fica', T.juntar4h([op(1, 'A', 0.02)], [op(900, 'A', 0.01)]).length, 2);
+eq('compra de antes do teste nao entra', T.juntar4h([], [op(-1, 'A', 0.01)]), []);
+const p = T.placar4h([op(1, 'A', -0.06), op(2, 'B', 0.12, 9, 0.5), op(4, 'A', 0.1, 6), op(7, 'C', null)]);
+eq('placar', [p.n, p.abertas, r4(p.acerto), r4(p.media), p.pior, r4(p.total), r4(p.queda)], [3, 1, 0.6667, 0.0533, -0.06, r4((0.94 * 1.1 + 1.06 + 1) / 3 - 1), -0.02]);
+eq('placar vazio', T.placar4h([]).n, 0);
+console.log(`quatro horas: ${ok} certos, ${bad} falhas`);
+process.exit(bad ? 1 : 0);

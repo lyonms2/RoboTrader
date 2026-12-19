@@ -466,7 +466,8 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
           </>
         )}
         {tab === "ajuda" && <Manual member={member} robo={canRobo} crypto={showCrypto} />}
-        {tab === "financas" && <FinanceCard dono={role === "owner" && !support} view={finView} onView={goFin} cfg={cfg} fin={finance} wallet={walletOk ? wallet : null} spend={spend} debt={debt} months={months} setup={gSetup}
+        {tab === "financas" && <FinanceCard dono={role === "owner" && !support} nwHist={nwShown} robos={role === "owner" && !support ? { cfg: eff, latest, trades, prices: prices.values, daytrade, quatro } : undefined}
+          view={finView} onView={goFin} cfg={cfg} fin={finance} wallet={walletOk ? wallet : null} spend={spend} debt={debt} months={months} setup={gSetup}
           onChanged={() => { refreshFinance().then((p) => p.length && setError(p.join("; "))); }}
           onQuotes={support ? undefined : async () => { const p = await refreshFinance(); if (p.length) setError(p.join("; ")); else setNotice(`Cotações atualizadas às ${new Date().toLocaleTimeString("pt-BR")}.`); }} />}
         {tab === "carteira" && <WalletCard wallet={wallet} history={walletHistory} cfg={eff} latest={latest} />}

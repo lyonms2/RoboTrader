@@ -19,6 +19,8 @@ import ExtratoB3, { useProventos } from "./ExtratoB3";
 import ShoppingList from "./ShoppingList";
 import Allocation from "./Allocation";
 import Perenes from "./Perenes";
+import Crescimento, { type RobosCresc } from "./Crescimento";
+import { netWorth, type NetWorthDoc } from "@/lib/patrimonio";
 import { useShowCrypto } from "./cryptoPref";
 import { Badge, Button, Card as UiCard, EmptyState, Fold, InfoTip, List, ListRow, Money, Progress, Section, Segmented, Sheet, Stat, Stats } from "./ui";
 import { Bitcoin, CalendarClock, CreditCard, House, Landmark, PiggyBank, Plus, RefreshCw, UserRound } from "lucide-react";
@@ -27,7 +29,7 @@ const isMemberBase = () => P("").startsWith("users/");
 // Resumo = ver como esta; Lancamentos = unico lugar onde o dinheiro se move; Contas e bens = unico lugar com saldos e cadastros
 // O resumo (patrimonio, mes, proximos pagamentos, evolucao) fica na Visao geral
 // bens = Resumo do Patrimonio (nome antigo, guardado nos aparelhos); imoveis = Bens
-export type Sub = "lanc" | "invest" | "cards" | "loans" | "recv" | "bens" | "imoveis" | "compras";
+export type Sub = "cresc" | "lanc" | "invest" | "cards" | "loans" | "recv" | "bens" | "imoveis" | "compras";
 const OLD_SUB: Record<string, Sub> = { gastos: "lanc", dividas: "bens", resumo: "lanc" };
 
 const fmt = (v: number, d = 2) => (Math.abs(v) < 0.5 / 10 ** d ? 0 : v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -52,9 +54,9 @@ const KINDS: { key: FinKind; label: string; hint: string }[] = [
 
 // Aba Financas: tudo num lugar so (cripto das carteiras + reserva, Tesouro, acoes/FIIs e outros), em reais
 export type FinView = "mes" | "patrimonio" | "compras";
-// quatro partes; Dividas junta cartoes, emprestimos e a receber
+// cinco partes; Dividas junta cartoes, emprestimos e a receber
 const PAT_SUBS: { id: Sub; label: string; has?: Sub[] }[] = [
-  { id: "bens", label: "Resumo" }, { id: "invest", label: "Investimentos" }, { id: "imoveis", label: "Bens" }, { id: "cards", label: "Dívidas", has: ["cards", "loans", "recv"] },
+  { id: "bens", label: "Resumo" }, { id: "cresc", label: "Crescimento" }, { id: "invest", label: "Investimentos" }, { id: "imoveis", label: "Bens" }, { id: "cards", label: "Dívidas", has: ["cards", "loans", "recv"] },
 ];
 const DIV_SUBS: { id: Sub; label: string }[] = [{ id: "cards", label: "Cartões" }, { id: "loans", label: "Empréstimos" }, { id: "recv", label: "A receber" }];
 type InvSub = "cart" | "dv" | "est";
@@ -67,7 +69,8 @@ function SubTabs<T extends string>({ label, items, value, onChange }: { label: s
     </div>
   );
 }
-export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spend, debt, months, setup, view, onView, dono }: {
+export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spend, debt, months, setup, view, onView, dono, nwHist, robos }: {
+  nwHist: NetWorthDoc[]; robos?: RobosCresc; // robos: so o dono, na propria conta
   dono?: boolean; // so o dono, na propria conta: filtro de acoes perenes
   cfg: AppConfig; fin: FinanceDoc | null; wallet: WalletDoc | null; onChanged: () => void; onQuotes?: () => Promise<void>;
   spend: { value: number; months: number } | null; // media de gastos
@@ -204,6 +207,7 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
   const entrySheet = <EntrySheet entry={entry} onClose={() => setEntry(null)} months={months} setup={setup} />;
   if (sub === "compras") return <>{nav}<ShoppingList months={months} setup={setup} ipca12m={fin?.ipca12m ?? null} />{entrySheet}</>;
   if (sub === "cards" || sub === "loans" || sub === "recv") return <>{nav}<SubTabs label="Partes das dívidas" items={DIV_SUBS} value={sub as Sub} onChange={setSub} /><CardsLoans key={sub} part={sub} months={months} setup={setup} invest={items} entry={cardsEntry} setEntry={setCardsEntry} />{entrySheet}</>;
+  if (sub === "cresc") return <>{nav}<Crescimento hist={nwHist} live={netWorth(cfg, fin, wallet, months, setup)} months={months} setup={setup} fin={fin} start={cfg.nwStart ?? null} robos={robos} />{entrySheet}</>;
   if (sub === "imoveis") return <>{nav}<BensPart items={items} rows={bemRows} fin={fin} edit={bemEdit} setEdit={setBemEdit} total={s.bens} onSave={upsert} onRemove={remove} />{entrySheet}</>;
   if (sub === "invest") return (
     <>{nav}<SubTabs label="Partes dos investimentos" items={INV_SUBS} value={invSub} onChange={setInvSub} /><InvestPart part={invSub} items={items} rows={rows} fin={fin} months={months} reserve={s.reserve} reserveMonths={s.reserveMonths}

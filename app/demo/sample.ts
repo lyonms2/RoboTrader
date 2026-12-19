@@ -73,7 +73,9 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
   ];
   const serie = (cada: number, n: number, v: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ t: ha(20 + i * cada), v: v(i) })).reverse();
   const cot = (name: string, price: number, type: "acao" | "fii", divs: { t: number; v: number }[]) => ({ name, price, change: null, type, at: Date.now(), divs, src: "dados fictícios" });
-  const finance: FinanceDoc | null = !papelDemo ? null : { at: Date.now(), usdbrl: null, cdi: { d: [], v: [] }, ipca12m: null, ipcaRef: null, tesouro: null, errors: [], quotes: {
+  const uteis = Array.from({ length: 1000 }, (_, i) => new Date(ha(1000 - i))).filter((x) => x.getUTCDay() % 6).map((x) => x.toISOString().slice(0, 10));
+  const finance: FinanceDoc | null = !papelDemo ? null : { at: Date.now(), usdbrl: 5.6, ipca12m: 0.048, ipcaRef: null,
+    cdi: { d: uteis, v: uteis.map(() => 0.051) }, usd: { d: uteis, v: uteis.map((_, i) => 5.35 + (0.25 * i) / uteis.length) }, tesouro: null, errors: [], quotes: {
     ENMO3: cot("Energia Modelo", 27.1, "acao", serie(91, 16, (i) => (i === 1 ? 2.1 : 0.45))),
     BAMO4: cot("Banco Modelo", 12.4, "acao", serie(30, 50, () => 0.088)),
     FIMO11: cot("Fundo Modelo", 95.9, "fii", serie(30, 50, () => 0.77)),
@@ -124,10 +126,13 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     ] };
   const totais = Array.from({ length: 20 }, (_, i) => (i === 18 ? 7061 : 1790 - i));
   const histCarteira = !papelDemo ? [] : totais.map((v, i) => ({ t: ha(19 - i), total: v, byClass: usd(v), addr: ENDERECO_DEMO }));
-  const nwHist: NetWorthDoc[] = !papelDemo ? [] : totais.map((v, i) => ({
-    t: ha(19 - i), day: new Date(ha(19 - i) - 3 * 3_600_000).toISOString().slice(0, 10), bens: 9000 + v * 5.6, dividas: 7000, net: 2000 + v * 5.6,
-    byGroup: { reserva: 6100, conta: 2900, rendafixa: 0, acoes: 0, fiis: 0, outro: 0, bens: 0, cripto: 140, dolar: v * 5.6 - 140 },
-  }));
+  const DIAS = 75; // patrimonio: 75 dias, com um dia de leitura errada da carteira
+  const nwHist: NetWorthDoc[] = !papelDemo ? [] : Array.from({ length: DIAS }, (_, i) => {
+    const k = i / (DIAS - 1), v = i === DIAS - 2 ? 7061 : 1700 + 78 * k, n = ha(DIAS - 1 - i);
+    const byGroup = { reserva: 5960 + 260 * k, conta: 700 + 360 * Math.floor(i / 25), rendafixa: 0, acoes: 9900 + 324 * k + 60 * Math.sin(i / 4), fiis: 2840 + 37 * k, outro: 3200, bens: 38000, cripto: 140, dolar: v * 5.6 - 140 };
+    const bens = Object.values(byGroup).reduce((a, b) => a + b, 0), dividas = 9600 - 480 * Math.floor(i / 30);
+    return { t: n, day: new Date(n - 3 * 3_600_000).toISOString().slice(0, 10), bens, dividas, net: bens - dividas, byGroup };
+  });
   // day trade no papel: numeros inventados
   const d0 = Math.floor(Date.now() / 86_400_000) * 86_400_000;
   const opDt = (n: number, symbol: string, entrada: number, ret: number | null, motivo: "dia" | "stop" | null = ret === null ? null : "dia") => ({ symbol, dia: d0 - n * 86_400_000, forca: 0.051, normal: 0.041, entrada, saida: ret === null ? null : entrada * (1 + ret + 0.001), motivo, ret });

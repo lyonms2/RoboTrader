@@ -112,6 +112,15 @@ A lógica em [`lib/strategy.ts`](lib/strategy.ts) foi comparada dia a dia com o 
 ---
 Ferramenta educacional. **Não é recomendação de investimento.**
 
+## Crescimento
+
+Aba em Patrimônio → Crescimento. As contas estão em [`lib/crescimento.ts`](lib/crescimento.ts) e partem das fotos diárias do patrimônio (`patrimonio_history`), sem imóveis e veículos:
+
+- **De onde veio a mudança:** rendeu = variação diária dos investimentos + lançamentos da categoria Rendimentos. Mudança grande demais para um dia é dinheiro que entrou ou saiu. Guardou = o resto.
+- **Está valendo a pena?** Rendimento dos investimentos contra IPCA (série 433) e CDI (série 12) do mesmo período, com 30 dias ou mais de histórico.
+- **Onde você chega:** 2%, 4% e 6% ao ano acima da inflação, em dinheiro de hoje.
+- **Robôs contra o CDI** (só o dono): resultado em reais, com a variação do dólar (série 1).
+
 ## Ações perenes (só o dono)
 
 Bloco em Patrimônio → Investimentos → Estratégia com um filtro de regra fixa (pouca oscilação e proventos constantes): quanto cada ação pagou, o motivo de cada corte e o teste contra CDI e Ibovespa.

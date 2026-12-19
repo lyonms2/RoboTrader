@@ -52,6 +52,17 @@ async function cdiSeries() {
   return { d: rows.map((r) => br2iso(r.data)), v: rows.map((r) => Number(r.valor)) };
 }
 
+// IPCA mes a mes e dolar por dia: so para as comparacoes do Crescimento (falha aqui nao atrapalha o resto)
+async function ipcaMeses() {
+  const rows = await bcb(433, "/ultimos/15");
+  return { m: rows.map((r) => br2iso(r.data).slice(0, 7)), v: rows.map((r) => Number(r.valor)) };
+}
+async function usdSeries() {
+  const to = new Date(), from = new Date(to.getTime() - 800 * 86_400_000);
+  const rows = await bcb(1, `?dataInicial=${iso2br(from)}&dataFinal=${iso2br(to)}`);
+  return { d: rows.map((r) => br2iso(r.data)), v: rows.map((r) => Number(r.valor)) };
+}
+
 // Precos do Tesouro no ultimo dia disponivel (PU de venda = quanto voce recebe vendendo hoje, antes de IR)
 export async function tesouroToday() {
   const r = await fetch(TESOURO_CSV, { headers: UA, cache: "no-store", signal: AbortSignal.timeout(45_000) });
@@ -103,7 +114,7 @@ export async function refreshFinance({ force, base = "" }: { force: boolean; bas
     const root = (await db.doc("finance/main").get()).data() as FinanceDoc | undefined;
     if (root?.tesouro && Date.now() - root.tesouro.at < TESOURO_MS) shared = root.tesouro;
   }
-  const [cdi, ptax, ipca, tesouro] = await Promise.all([
+  const [cdi, ptax, ipca, tesouro, ipcaM, usd] = await Promise.all([
     cdiSeries().catch((e) => { errors.push(`CDI (Banco Central): ${String(e)}`); return prev?.cdi ?? { d: [], v: [] }; }),
     usdPtax().catch((e) => { errors.push(`Dolar (Banco Central): ${String(e)}`); return prev?.usdbrl ?? null; }),
     bcb(13522, "/ultimos/1").then((r) => ({ v: Number(r[0].valor) / 100, ref: r[0].data.slice(3) }))
@@ -111,10 +122,12 @@ export async function refreshFinance({ force, base = "" }: { force: boolean; bas
     needTesouro && tesouroStale
       ? shared ? Promise.resolve(shared) : tesouroToday().catch((e) => { errors.push(String(e instanceof Error ? e.message : e)); return prev?.tesouro ?? null; })
       : Promise.resolve(prev?.tesouro ?? null),
+    ipcaMeses().catch(() => prev?.ipcaM),
+    base ? Promise.resolve(undefined) : usdSeries().catch(() => prev?.usd), // robos: so o dono
   ]);
   const doc: FinanceDoc = {
     at: Date.now(), usdbrl: ptax, cdi, ipca12m: ipca?.v ?? null, ipcaRef: ipca?.ref ?? null,
-    tesouro, quotes, errors,
+    tesouro, quotes, errors, ...(ipcaM ? { ipcaM } : {}), ...(usd ? { usd } : {}),
   };
   await ref.set(JSON.parse(JSON.stringify(doc)));
   return { skipped: false, tickers: tickers.length, tesouro: tesouro?.date ?? null, errors };

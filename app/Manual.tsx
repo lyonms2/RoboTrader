@@ -187,6 +187,11 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Conferindo duas vezes (com alguns dias entre elas), o site calcula quanto do CDI rendeu de verdade e sugere \"usar X%\". Se o app mostra o saldo já sem IR, escolha \"Líquido\".",
       "Diferença grande quase sempre é um movimento que não está ligado ao cofrinho: ligue o lançamento no Mês (categoria Investimento, com o destino).",
     ], tips: ["Meu plano lembra de conferir (em \"Arrumar os dados\") quando passa de 30 dias da última conferência."] },
+    { title: "Crescimento: estou ficando mais rico?", steps: [
+      "Em Patrimônio → Crescimento, veja quanto da mudança foi dinheiro guardado e quanto foi rendimento.",
+      "\"Está valendo a pena?\" compara seus investimentos com a inflação (IPCA) e o CDI do mesmo período. Aparece com 30 dias de histórico.",
+      "Em \"Onde você chega\", escolha 5, 10 ou 20 anos e arraste o valor guardado por mês. Os valores são em dinheiro de hoje.",
+    ], tips: ["Se um cadastro novo fez o patrimônio pular, use \"Começar em\" para a conta partir desse dia. Vale também para o gráfico do Início, e nada é apagado."] },
     { title: "Alocação alvo: organizar os aportes", steps: [
       "Em Patrimônio → Investimentos → Estratégia (ou Mais → Alocação alvo), toque em \"Definir alvo\" e escolha a % de cada classe: renda fixa, ações, FIIs... A soma precisa dar 100%.",
       "\"Preencher com a carteira de hoje\" copia as % atuais como ponto de partida; ajuste do seu jeito. O site não sugere números.",

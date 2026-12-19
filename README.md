@@ -18,6 +18,9 @@ Painel web que calcula todo dia o sinal da estratégia diária, a mesma do `btc_
 **Day trade no papel** (aba Day trade, só do dono): regra de um dia em teste desde 20/12/2026, sem dinheiro. Está em [`lib/daytrade.ts`](lib/daytrade.ts), e o estudo em [`docs/backtest-daytrade.md`](docs/backtest-daytrade.md).
 O placar fica em `daytrade/main` e é refeito pelos candles de 1 hora. O cron da Vercel das 10:05 UTC (7h) cuida da entrada e o das 00:10 UTC, da saída.
 
+**4 horas no papel** (aba 4 horas, só do dono): rompimento a favor da tendência em teste desde 20/12/2026, sem dinheiro. Está em [`lib/quatro.ts`](lib/quatro.ts), e o estudo em [`docs/backtest-quatro-horas.md`](docs/backtest-quatro-horas.md).
+O placar fica em `daytrade/quatro` e é refeito pelos candles de 4 horas a cada execução.
+
 **Não opera nada.** Ele não tem chave de corretora, só mostra o que fazer, e você executa manualmente.
 
 ## Como funciona

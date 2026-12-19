@@ -188,7 +188,8 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Diferença grande quase sempre é um movimento que não está ligado ao cofrinho: ligue o lançamento no Mês (categoria Investimento, com o destino).",
     ], tips: ["Meu plano lembra de conferir (em \"Arrumar os dados\") quando passa de 30 dias da última conferência."] },
     { title: "Crescimento: estou ficando mais rico?", steps: [
-      "Em Patrimônio → Crescimento, veja quanto da mudança foi dinheiro guardado e quanto foi rendimento.",
+      "Em Patrimônio → Crescimento, veja quanto da mudança foi dinheiro guardado, quanto foi rendimento e quanto foi o dólar (para quem tem carteira cripto).",
+      "Se a carteira mudar de valor sem explicação, o site pergunta: você colocou ou tirou dinheiro, ou foi ganho ou perda? Sem resposta, o valor fica em \"A confirmar\".",
       "\"Está valendo a pena?\" compara seus investimentos com a inflação (IPCA) e o CDI do mesmo período. Aparece com 30 dias de histórico.",
       "Em \"Onde você chega\", escolha 5, 10 ou 20 anos e arraste o valor guardado por mês. Os valores são em dinheiro de hoje.",
     ], tips: ["Se um cadastro novo fez o patrimônio pular, use \"Começar em\" para a conta partir desse dia. Vale também para o gráfico do Início, e nada é apagado."] },

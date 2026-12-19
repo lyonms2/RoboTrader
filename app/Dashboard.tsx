@@ -35,6 +35,7 @@ import type { QuatroDoc } from "@/lib/quatro";
 import { TradeForm, TradesTable } from "./dash/Trades";
 import { ConfigForm, MemberConfigForm } from "./dash/ConfigForms";
 import { MembersAdmin, MyAccount } from "./dash/Members";
+const SEM_CARTEIRA: WalletHistoryDoc[] = [];
 const SHOW_CANDIDATES = false;
 // Abas que carregam so quando abertas (a Visao geral abre sem baixar o codigo delas)
 // carregando uma tela: esqueleto no lugar do texto (some sozinho quando o codigo da tela chega)
@@ -466,7 +467,7 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
           </>
         )}
         {tab === "ajuda" && <Manual member={member} robo={canRobo} crypto={showCrypto} />}
-        {tab === "financas" && <FinanceCard dono={role === "owner" && !support} nwHist={nwShown} robos={role === "owner" && !support ? { cfg: eff, latest, trades, prices: prices.values, daytrade, quatro } : undefined}
+        {tab === "financas" && <FinanceCard dono={role === "owner" && !support} nwHist={nwShown} carteira={showCrypto ? walletHistory : SEM_CARTEIRA} robos={role === "owner" && !support ? { cfg: eff, latest, trades, prices: prices.values, daytrade, quatro } : undefined}
           view={finView} onView={goFin} cfg={cfg} fin={finance} wallet={walletOk ? wallet : null} spend={spend} debt={debt} months={months} setup={gSetup}
           onChanged={() => { refreshFinance().then((p) => p.length && setError(p.join("; "))); }}
           onQuotes={support ? undefined : async () => { const p = await refreshFinance(); if (p.length) setError(p.join("; ")); else setNotice(`Cotações atualizadas às ${new Date().toLocaleTimeString("pt-BR")}.`); }} />}

@@ -11,6 +11,8 @@ export type NetWorthDoc = {
   dividas: number;
   net: number;
   byGroup: Record<FinGroup, number>;
+  // acoes, FIIs e Tesouro: quantidade, preco do dia e preco medio (0 = nao informado), para separar compra de valorizacao
+  itens?: Record<string, { g: FinGroup; q: number; p: number; c: number }>;
   partial?: string[]; // o que ficou de fora (ex.: cripto sem dolar)
 };
 
@@ -25,6 +27,8 @@ export function netWorth(cfg: AppConfig, fin: FinanceDoc | null, wallet: WalletD
   const s = financeSummary(cfg.finance ?? [], fin, okWallet, cfg.monthlyCost, accountBalance(months, setup)?.value, investFlows(months));
   const d = debts(months, setup);
   const partial = s.cryptoMissingFx ? ["cripto sem cotacao do dolar"] : [];
+  const itens = Object.fromEntries(s.rows.filter((r) => !r.item.ignore && r.value !== null && r.price !== null && (r.item.qty ?? 0) > 0)
+    .map((r) => [r.item.id, { g: r.group, q: r.item.qty!, p: r.price!, c: r.item.avg ?? 0 }]));
   // a receber (o que te devem) conta como bem
-  return { t: Date.now(), day: dayBR(Date.now()), bens: s.total + d.recv, dividas: d.total, net: s.total + d.recv - d.total, byGroup: s.byGroup, ...(partial.length ? { partial } : {}) };
+  return { t: Date.now(), day: dayBR(Date.now()), bens: s.total + d.recv, dividas: d.total, net: s.total + d.recv - d.total, byGroup: s.byGroup, itens, ...(partial.length ? { partial } : {}) };
 }

@@ -116,7 +116,7 @@ Ferramenta educacional. **Não é recomendação de investimento.**
 
 Aba em Patrimônio → Crescimento. As contas estão em [`lib/crescimento.ts`](lib/crescimento.ts) e partem das fotos diárias do patrimônio (`patrimonio_history`), sem imóveis e veículos:
 
-- **De onde veio a mudança:** rendeu = variação diária dos investimentos + juros e proventos lançados em Rendimentos (aluguel não). Dólar e cripto da carteira contam juntos. Mudança grande demais para um dia é dinheiro que entrou ou saiu. Guardou = o resto.
+- **De onde veio a mudança:** por investimento, rendeu = valor no fim − valor no começo − aportes + retiradas, mais juros e proventos lançados em Rendimentos (aluguel não). Ações, FIIs e Tesouro usam quantidade e preço de cada foto (`itens`); a carteira usa a quantidade de cada token em `wallet_history` (`q`), em dólar, com a variação do câmbio à parte; o cofrinho usa os lançamentos ligados e as conferências. Movimento da carteira sem explicação vira pergunta (`movCarteira` em `config/main`) e, sem resposta, fica como "a confirmar". Fotos antigas, sem quantidades, usam um limite diário e aparecem como aproximadas. Guardou = o resto.
 - **Está valendo a pena?** Rendimento dos investimentos contra IPCA (série 433) e CDI (série 12) do mesmo período, com 30 dias ou mais de histórico.
 - **Onde você chega:** 2%, 4% e 6% ao ano acima da inflação, em dinheiro de hoje.
 - **Robôs contra o CDI** (só o dono): resultado em reais, com a variação do dólar (série 1).

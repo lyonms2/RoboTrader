@@ -1,7 +1,7 @@
 import { adminDb } from "./firebaseAdmin";
 import type { WalletDoc, WalletItem, WalletPerp } from "./types";
 import { conferirSalto, oQueMudou, valorEstavel } from "./picos";
-import { walletTotals } from "./walletMath";
+import { retrato } from "./walletMath";
 import { writeDaily } from "./historyServer";
 import { isEvmAddress, isSolAddress, walletAddresses, walletKey } from "./addresses";
 import { readSolana } from "./solana";
@@ -246,10 +246,7 @@ export async function refreshWallet({ force, base = "", aceitar }: { force: bool
   if (!doc.errors.length) {
     // dia no horario de Brasilia (antes era UTC: depois das 21:00 o retrato caia no dia seguinte)
     const day = new Date(doc.at - 3 * 3_600_000).toISOString().slice(0, 10);
-    const byApp: Record<string, number> = {};
-    for (const i of doc.items) byApp[i.app] = Math.round(((byApp[i.app] ?? 0) + i.value) * 100) / 100;
-    if (doc.lighter) byApp.Lighter = Math.round(doc.lighter.value * 100) / 100;
-    await writeDaily(base, "wallet_history", day, { t: doc.at, total: doc.total, byClass: walletTotals(doc).byClass, addr: doc.address, byApp });
+    await writeDaily(base, "wallet_history", day, retrato(doc));
   }
   return { skipped: false, total: doc.total, errors: doc.errors };
 }

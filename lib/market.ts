@@ -17,3 +17,10 @@ export async function fetchDaily(symbol: string): Promise<{ closed: Kline[]; ope
   const last = rows[rows.length - 1];
   return { closed, open: last && last[0] + DAY_MS > now ? last : null };
 }
+
+// Candles de 1 hora (os ultimos 1.000, ~41 dias), em ordem; o ultimo pode estar aberto. Usado pelo day trade no papel.
+export async function fetchHourly(symbol: string): Promise<Kline[]> {
+  const res = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=1h&limit=1000`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`Binance respondeu ${res.status} para ${symbol} (1h)`);
+  return ((await res.json()) as unknown[][]).map((r) => [Number(r[0]), Number(r[1]), Number(r[2]), Number(r[3]), Number(r[4])] as Kline);
+}

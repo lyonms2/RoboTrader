@@ -15,6 +15,9 @@ Painel web que calcula todo dia o sinal da estratégia diária, a mesma do `btc_
   Até 02/12/2026 as três usavam 150 / 2% / 100. Como ETH e SOL foram escolhidas, e o backtest refeito, estão em [`docs/backtest-robo.md`](docs/backtest-robo.md).
 - **Tamanho:** 1x × min(1, 80% ÷ volatilidade de 30 dias). Só rebalanceia se a diferença passar de 25%.
 
+**Day trade no papel** (aba Day trade, só do dono): regra de um dia em teste desde 20/12/2026, sem dinheiro. Está em [`lib/daytrade.ts`](lib/daytrade.ts), e o estudo em [`docs/backtest-daytrade.md`](docs/backtest-daytrade.md).
+O placar fica em `daytrade/main` e é refeito pelos candles de 1 hora. O cron da Vercel das 10:05 UTC (7h) cuida da entrada e o das 00:10 UTC, da saída.
+
 **Não opera nada.** Ele não tem chave de corretora, só mostra o que fazer, e você executa manualmente.
 
 ## Como funciona

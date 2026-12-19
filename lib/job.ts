@@ -12,6 +12,7 @@ import { refreshCandidates } from "./candidates";
 import { refreshFinance } from "./finance";
 import { snapshotNetWorth } from "./patrimonioServer";
 import { refreshFichas } from "./fichas";
+import { refreshDayTrade } from "./daytradeServer";
 import { isEvmAddress, walletAddresses } from "./addresses";
 
 const CHART_DAYS = 240;
@@ -143,7 +144,17 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
   if (forming.length) {
     await telegram(`Robo de sinais - sinal EM FORMACAO (o candle ainda nao fechou; pode mudar ate 21:00)\n${forming.join("\n")}`);
   }
-  if (official.length || forming.length) await notifyRef.set(notified);
+  // Day trade no papel (so registra e avisa). Uma falha aqui nao impede os sinais
+  let daytrade: unknown = null;
+  let avisosDt: string[] = [];
+  try {
+    avisosDt = await refreshDayTrade(db, Object.fromEntries(SYMBOLS.map((s) => [s, data[s].closed])), now, notified);
+    daytrade = { avisos: avisosDt.length };
+    if (avisosDt.length) await telegram(`${avisosDt.join("\n")}\n\nNenhum dinheiro foi usado. Nao e recomendacao de investimento.`);
+  } catch (e) {
+    daytrade = { error: String(e) };
+  }
+  if (official.length || forming.length || avisosDt.length) await notifyRef.set(notified);
   let fichas: unknown = null;
   try {
     if (withFichas) fichas = await refreshFichas({ force: false, strategy: SYMBOLS.map((s) => s.replace("USDT", "")) });
@@ -173,5 +184,5 @@ export async function runJob({ force, fichas: withFichas = true }: { force: bool
   } catch (e) {
     patrimonio = { error: String(e) };
   }
-  return { skipped: false, results, wallet, lighter, fichas, candidates, finance, patrimonio };
+  return { skipped: false, results, wallet, lighter, daytrade, fichas, candidates, finance, patrimonio };
 }

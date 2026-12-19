@@ -128,8 +128,13 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
     t: ha(19 - i), day: new Date(ha(19 - i) - 3 * 3_600_000).toISOString().slice(0, 10), bens: 9000 + v * 5.6, dividas: 7000, net: 2000 + v * 5.6,
     byGroup: { reserva: 6100, conta: 2900, rendafixa: 0, acoes: 0, fiis: 0, outro: 0, bens: 0, cripto: 140, dolar: v * 5.6 - 140 },
   }));
+  // day trade no papel: numeros inventados
+  const d0 = Math.floor(Date.now() / 86_400_000) * 86_400_000;
+  const opDt = (n: number, symbol: string, entrada: number, ret: number | null, motivo: "dia" | "stop" | null = ret === null ? null : "dia") => ({ symbol, dia: d0 - n * 86_400_000, forca: 0.051, normal: 0.041, entrada, saida: ret === null ? null : entrada * (1 + ret + 0.001), motivo, ret });
+  const daytrade = kind === "novo" ? null : { at: Date.now() - 600_000, ops: [opDt(0, "ETHUSDT", 1503.5, null), opDt(6, "SOLUSDT", 59.4, 0.029), opDt(6, "ETHUSDT", 1408.2, 0.016), opDt(19, "BTCUSDT", 83624, -0.006), opDt(33, "SOLUSDT", 63.1, -0.1014, "stop"), opDt(40, "ETHUSDT", 1322.6, 0.043)],
+    hoje: [{ symbol: "BTCUSDT", dia: d0, forca: 0.029, normal: 0.045, preco: 47100, estado: "fora" as const }, { symbol: "ETHUSDT", dia: d0, forca: 0.05, normal: 0.042, preco: 1512.3, estado: "comprado" as const }, { symbol: "SOLUSDT", dia: d0, forca: -0.012, normal: 0.044, preco: 57.02, estado: "fora" as const }] };
   return {
-    cfg: kind === "novo" ? cfg : cfgRobo, latest: robo.latest, trades: robo.trades.map((x, i) => ({ ...x, id: `d${i}` })), wallet: carteira, walletHistory: histCarteira, nwHist, fichas: robo.fichas, months, setup, finance,
+    cfg: kind === "novo" ? cfg : cfgRobo, latest: robo.latest, trades: robo.trades.map((x, i) => ({ ...x, id: `d${i}` })), wallet: carteira, walletHistory: histCarteira, nwHist, fichas: robo.fichas, daytrade, months, setup, finance,
     ...(member ? { member: true, until: Date.now() + 4 * 86_400_000 } : {}),
   };
 }

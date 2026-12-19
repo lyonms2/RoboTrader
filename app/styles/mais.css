@@ -39,23 +39,6 @@
 .shop-v2 details.eq-more.shop-prod > summary { min-height: 48px; display: flex; align-items: center; font-size: var(--fs-md); font-weight: 600; color: var(--text); }
 .shop-v2 details.eq-more.shop-prod[open] { padding-bottom: 14px; }
 
-/* Cripto: cartao do robo */
-.asset-v2 { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: none; display: flex; flex-direction: column; gap: var(--s-3); }
-.asset-head { display: flex; align-items: center; gap: var(--s-2); }
-.asset-head h2 { margin: 0; font-size: 20px; font-weight: 800; }
-.asset-head h2::before { content: none; }
-.asset-head .price-now { margin-left: auto; }
-.asset-v2 .signal { border-radius: var(--r-md); padding: 14px; margin: 0; gap: 4px; }
-.asset-v2 .signal b { font-size: 20px; font-weight: 800; }
-.asset-v2 .signal.buy { background: var(--pos-soft); color: var(--pos); }
-.asset-v2 .signal.sell { background: var(--neg-soft); color: var(--neg); }
-.asset-v2 .signal.hold { background: var(--surface-2); color: var(--text); }
-.asset-v2 .signal-tag { text-transform: none; letter-spacing: 0; font-size: var(--fs-xs); color: var(--text-3); }
-.asset-v2 .preview-box { margin: 0; border-radius: var(--r-md); border-color: var(--line-strong); gap: 6px; align-items: flex-start; }
-.asset-v2 .preview-box .ui-badge { font-size: var(--fs-sm); padding: 5px 12px; white-space: normal; }
-.asset-v2 .pos-row, .asset-v2 .rules, .asset-v2 .history { margin: 0; }
-.asset-v2 .ui-fold-body .results { margin: 0; }
-
 /* Cripto: topo */
 .cr-head { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); }
 .cr-acts { margin-left: auto; display: flex; gap: var(--s-2); align-items: center; }
@@ -130,3 +113,11 @@
 .dt-tab { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: var(--fs-md); font-variant-numeric: tabular-nums; } .dt-tab th, .dt-tab td { padding: 9px 0 9px 12px; text-transform: none; letter-spacing: 0; text-align: right; border-top: 1px solid var(--line-soft); font-weight: 600; } .dt-tab th { color: var(--text-3); font-weight: 500; font-size: var(--fs-sm); } .dt-tab th:first-child { text-align: left; padding-left: 0; } .dt-tab thead th { border: 0; }
 .dt-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: center; padding: 11px 16px; } .dt-op + .dt-op { border-top: 1px solid var(--line-soft); } .dt-op > div { display: flex; align-items: center; gap: 8px; } .dt-op > div > span { white-space: nowrap; } .dt-op > b, .dt-op > small:last-child { text-align: right; }
 .dt-passos { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--text-2); font-size: var(--fs-md); line-height: 1.5; }
+/* Robo swing: uma moeda por linha, aberta com um toque */
+.sw-linha { display: grid; gap: 7px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .sw-linha:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.sw-topo { display: flex; align-items: center; gap: 8px; } .sw-topo > b { font-size: 17px; } .sw-topo svg { flex: none; color: var(--text-3); transition: transform .15s; } .sw-linha[aria-expanded="true"] .sw-topo svg { transform: rotate(180deg); }
+.sw-acao { font-size: var(--fs-md); font-weight: 700; } .sw-linha small { line-height: 1.5; }
+.sw-corpo { display: grid; gap: 12px; padding: 8px 0 6px; min-width: 0; } .sw-corpo > * { min-width: 0; } .sw-corpo p { margin: 0; }
+.sw-previa { padding: 10px 12px; border: 1px dashed var(--warn); border-radius: var(--r-md); font-size: var(--fs-sm); }
+.sw-dados { display: grid; grid-template-columns: 1fr auto; margin: 0; font-size: var(--fs-sm); } .sw-dados dt, .sw-dados dd { margin: 0; padding: 7px 0; border-top: 1px solid var(--line-soft); } .sw-dados dt { color: var(--text-3); padding-right: 12px; } .sw-dados dd { text-align: right; font-variant-numeric: tabular-nums; }
+.sw .sw-txt { margin: 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--text-3); } .sw-res { margin-top: 12px; } .sw-res > .cr-kpis { margin-top: 12px; }

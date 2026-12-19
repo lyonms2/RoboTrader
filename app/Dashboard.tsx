@@ -19,7 +19,7 @@ import ScrollHints from "./ScrollHints";
 import Shell, { type MoreItem, type NavId } from "./Shell";
 import LaunchSheet from "./LaunchSheet";
 import type { FinView } from "./FinanceCard";
-import { ArrowLeftRight, Bitcoin, Bot, CircleHelp, Compass, RefreshCw, Settings, ShoppingCart, Target, UserRound, Users } from "lucide-react";
+import { Bitcoin, CircleHelp, Compass, RefreshCw, Settings, ShoppingCart } from "lucide-react";
 import { Button, Skeleton } from "./ui";
 import { ShowCrypto } from "./cryptoPref";
 import { CRYPTO_TABS, Modal, TabId, ago, fmt, priceOf } from "./dash/util";
@@ -347,18 +347,18 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
   const updatedAt = Math.max(0, ...latest.map((l) => l.updatedAt), wallet?.at ?? 0, fichas?.at ?? 0);
   const active: NavId = tab === "geral" ? "inicio" : tab === "financas" && finView !== "compras" ? finView : "mais";
   const visibleCrypto = !showCrypto ? [] : cryptoSubs.filter((x) => !member || x.id === "carteira" || (x.id === "sinais" && canRobo));
-  const icon = { carteira: <Bitcoin size={18} />, sinais: <Bot size={18} />, operacoes: <ArrowLeftRight size={18} /> } as const;
+  // um item so para Cripto: volta na ultima aba aberta (as telas sao abas dentro da pagina)
+  const goCripto = () => {
+    let v: string | null = null;
+    try { v = localStorage.getItem("criptoSub"); } catch { /* sem armazenamento */ }
+    setTab(visibleCrypto.find((x) => x.id === v)?.id ?? "carteira");
+  };
+  // so o que nao tem outro caminho: conta e membros ficam no botao da inicial, no topo
   const more: MoreItem[] = [
     { id: "plano", label: "Meu plano", icon: <Compass size={18} />, active: tab === "plano", main: true, onClick: () => setTab("plano") },
-    ...visibleCrypto.map((x) => ({ id: x.id, label: x.id === "carteira" ? "Cripto: carteira" : x.label, icon: icon[x.id], active: tab === x.id, onClick: () => setTab(x.id) })),
-    { id: "alocacao", label: "Alocação alvo", icon: <Target size={18} />, onClick: () => {
-      try { localStorage.setItem("finSub", "invest"); localStorage.setItem("gotoAlloc", "1"); } catch { /* sem armazenamento */ }
-      goFin("patrimonio"); window.dispatchEvent(new Event("goto-alloc"));
-    } },
+    ...(visibleCrypto.length ? [{ id: "cripto", label: "Cripto", icon: <Bitcoin size={18} />, active: inCrypto, onClick: goCripto }] : []),
     { id: "compras", label: "Lista de compras", icon: <ShoppingCart size={18} />, active: tab === "financas" && finView === "compras", onClick: () => goFin("compras") },
     { id: "ajuda", label: "Ajuda", icon: <CircleHelp size={18} />, active: tab === "ajuda", onClick: () => setTab("ajuda") },
-    ...(role === "owner" && !demo && !support ? [{ id: "membros", label: "Membros", icon: <Users size={18} />, onClick: () => setShowAdmin(true) }] : []),
-    ...(member && !support ? [{ id: "conta", label: "Minha conta", icon: <UserRound size={18} />, onClick: () => setShowAccount(true) }] : []),
   ];
   const money: Money = { cfg, fin: finance, wallet: walletOk ? wallet : null, spend, debt, months, setup: gSetup, nwHist: nwShown, nwPicos };
   // abre uma parte das financas; anchor = bloco da tela (abre a secao recolhida e desce ate ela quando carregar)

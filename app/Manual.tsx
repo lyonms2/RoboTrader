@@ -194,7 +194,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Em \"Onde você chega\", escolha 5, 10 ou 20 anos e arraste o valor guardado por mês. Os valores são em dinheiro de hoje.",
     ], tips: ["Se um cadastro novo fez o patrimônio pular, use \"Começar em\" para a conta partir desse dia. Vale também para o gráfico do Início, e nada é apagado."] },
     { title: "Alocação alvo: organizar os aportes", steps: [
-      "Em Patrimônio → Investimentos → Estratégia (ou Mais → Alocação alvo), toque em \"Definir alvo\" e escolha a % de cada classe: renda fixa, ações, FIIs... A soma precisa dar 100%.",
+      "Em Patrimônio → Investimentos → Estratégia, toque em \"Definir alvo\" e escolha a % de cada classe: renda fixa, ações, FIIs... A soma precisa dar 100%.",
       "\"Preencher com a carteira de hoje\" copia as % atuais como ponto de partida; ajuste do seu jeito. O site não sugere números.",
       "A reserva de emergência vem antes e fica fora das %: escolha a meta em meses de gasto.",
       "Na rosca, o anel de fora é o alvo e o de dentro é a carteira. Cada classe mostra quanto falta (ou quanto passou) do alvo.",
@@ -282,7 +282,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Em Carteira → Meus tokens, informe o preço médio para ver lucro e prejuízo.",
     ], tips: ["É só leitura: o site nunca pede frase secreta nem chave privada, e não movimenta nada."] },
     { title: "Robô: estudo da regra", robo: true, steps: [
-      "Em Mais → Cripto: robô, cada moeda aparece em relação à regra dela (média longa + HMA; o BTC usa 150 e 100, ETH e SOL têm valores ajustados), com o comportamento da regra no passado.",
+      "Em Mais → Cripto → Robô e tokens, cada moeda aparece em relação à regra dela (média longa + HMA; o BTC usa 150 e 100, ETH e SOL têm valores ajustados), com o comportamento da regra no passado.",
       "É estudo educacional: não é recomendação de compra ou venda.",
     ] },
     { title: "Robô e tokens, Operações manuais", owner: true, steps: [
@@ -312,7 +312,7 @@ const TOPICS: { group: string; items: Topic[] }[] = [
       "Para renovar, fale com o SeuBitico: seus dados continuam guardados.",
     ] },
     { title: "Liberar membros e dar suporte", owner: true, steps: [
-      "Em \"Membros\" (Mais, ou o botão com a sua inicial), digite o e-mail Google do membro, escolha a data de vencimento e toque em \"Liberar acesso\".",
+      "Em \"Membros\" (no botão com a sua inicial, no topo), digite o e-mail Google do membro, escolha a data de vencimento e toque em \"Liberar acesso\".",
       "Membros veem finanças e a própria carteira cripto; o Robô e as fichas dos tokens são só seus.",
       "A lista mostra primeiro os atrasados e os que vencem em até 7 dias. O vencimento é só um lembrete: ninguém é bloqueado sozinho.",
       "Quando o membro pagar, toque em \"+1 mês\" ou ajuste a data. Quem não pagou, toque em \"remover\".",

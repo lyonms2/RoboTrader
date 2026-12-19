@@ -101,20 +101,6 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
     window.scrollTo({ top: 0 });
   };
   const [invSub, setInvSub] = useState<InvSub>("cart");
-  // atalho "Alocacao alvo" (Mais): abre Investimentos e desce ate o bloco
-  useEffect(() => {
-    const go = () => {
-      try { localStorage.removeItem("gotoAlloc"); } catch { /* sem armazenamento */ }
-      setSubState("invest"); setInvSub("est");
-      // a tela de Investimentos pode ainda estar carregando: tenta por ate ~3 s
-      let n = 0;
-      const tryScroll = () => { const el = document.getElementById("alocacao"); if (el) el.scrollIntoView({ block: "start" }); else if (n++ < 20) setTimeout(tryScroll, 150); };
-      setTimeout(tryScroll, 200);
-    };
-    try { if (localStorage.getItem("gotoAlloc")) { localStorage.removeItem("gotoAlloc"); go(); } } catch { /* sem armazenamento */ }
-    window.addEventListener("goto-alloc", go);
-    return () => window.removeEventListener("goto-alloc", go);
-  }, []);
   const [entry, setEntry] = useState<{ type: EntryType; id: string | null } | null>(null); // folha de cadastro/alteracao aberta
   // "loans" (aviso de parcela atrasada na Visao geral) abre direto em Emprestimos
   const [cardsEntry, setCardsEntry] = useState<CardsEntry>({ type: "compra", id: null });

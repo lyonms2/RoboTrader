@@ -119,3 +119,14 @@
 .prod-rec-s { display: flex; flex-direction: column; white-space: normal; }
 .prod-rec-z { font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prod-rec-edit .mes-line { flex-basis: 100%; }
+
+/* Day trade no papel (aba do robo) */
+.dt .dv-hero > b { font-size: 26px; letter-spacing: -.4px; } .dt .dv-stats + * { margin-top: 10px; }
+.dt-pos { color: var(--pos); } .dt-neg { color: var(--neg); }
+.dt-hoje { display: grid; gap: 7px; padding: 12px 0; } .dt-hoje:first-child { padding-top: 0; } .dt-hoje:last-child { padding-bottom: 0; } .dt-hoje + .dt-hoje { border-top: 1px solid var(--line-soft); }
+.dt-hoje > div:first-child { display: flex; align-items: center; gap: 8px; } .dt-dir { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--fs-md); }
+.dt-hoje small, .dt-op small, .dt-op span { color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; } .dt-hoje small b { color: var(--text); }
+.dt p.dt-falta { margin-top: 10px; }
+.dt-tab { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: var(--fs-md); font-variant-numeric: tabular-nums; } .dt-tab th, .dt-tab td { padding: 9px 0 9px 12px; text-transform: none; letter-spacing: 0; text-align: right; border-top: 1px solid var(--line-soft); font-weight: 600; } .dt-tab th { color: var(--text-3); font-weight: 500; font-size: var(--fs-sm); } .dt-tab th:first-child { text-align: left; padding-left: 0; } .dt-tab thead th { border: 0; }
+.dt-op { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; align-items: center; padding: 11px 16px; } .dt-op + .dt-op { border-top: 1px solid var(--line-soft); } .dt-op > div { display: flex; align-items: center; gap: 8px; } .dt-op > b, .dt-op > small:last-child { text-align: right; }
+.dt-passos { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--text-2); font-size: var(--fs-md); line-height: 1.5; }

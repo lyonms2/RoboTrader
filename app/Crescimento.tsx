@@ -1,17 +1,20 @@
 "use client";
 // Patrimonio > Crescimento: de onde veio o aumento, se ganhou da inflacao e do CDI, onde chega e (so o dono) os robos na mesma regua
 import { deleteField, doc, setDoc } from "firebase/firestore";
-import { useEffect, useRef, useState } from "react";
-import { CENARIOS, MIN_DIAS, MIN_PCT, cdiPeriodo, futuro, ipcaPeriodo, origem, roboCdi, type LinhaRobo, type Origem } from "@/lib/crescimento";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CENARIOS, MIN_DIAS, MIN_PCT, cdiPeriodo, futuro, ipcaPeriodo, diasEntre, origem, roboCdi, type LinhaRobo, type Mov, type Origem } from "@/lib/crescimento";
 import { placarDt, REGRA_DT, type DayTradeDoc } from "@/lib/daytrade";
+import { dayBR } from "@/lib/financeMath";
 import { db } from "@/lib/firebaseClient";
 import type { GastosSetup, MonthDoc } from "@/lib/gastos";
 import { P } from "@/lib/paths";
+import { separaPicos } from "@/lib/picos";
+import { retrato } from "@/lib/walletMath";
 import type { NetWorthDoc } from "@/lib/patrimonio";
 import { performance } from "@/lib/performance";
 import { base } from "@/lib/plano";
 import { placar4h, REGRA_4H, type QuatroDoc } from "@/lib/quatro";
-import type { AppConfig, FinanceDoc, LatestDoc, TradeDoc } from "@/lib/types";
+import type { AppConfig, FinanceDoc, LatestDoc, TradeDoc, WalletDoc, WalletHistoryDoc } from "@/lib/types";
 import { tell } from "./Dialog";
 import { guardWrite } from "./GastosCard";
 import Note from "./Note";
@@ -28,14 +31,20 @@ const pts = (v: number) => fmt(Math.abs(Math.round(v * 1000) / 10), 1);
 const dia = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}`;
 const cor = (v: number) => (v > 0 ? "cg-pos" : v < 0 ? "cg-neg" : "");
 
-export default function Crescimento({ hist, live, months, setup, fin, start, robos }: {
-  hist: NetWorthDoc[]; live: NetWorthDoc; months: Record<string, MonthDoc>; setup: GastosSetup; fin: FinanceDoc | null; start: string | null; robos?: RobosCresc;
+export default function Crescimento({ hist, live, months, setup, fin, cfg, wallet, carteira, robos }: {
+  hist: NetWorthDoc[]; live: NetWorthDoc; months: Record<string, MonthDoc>; setup: GastosSetup; fin: FinanceDoc | null; cfg: AppConfig;
+  wallet: WalletDoc | null; carteira: WalletHistoryDoc[]; robos?: RobosCresc; // carteira = retratos diarios (vazio quando a cripto esta escondida)
 }) {
-  const o = origem(hist, live, months, start);
+  const start = cfg.nwStart ?? null;
+  const o = useMemo(() => {
+    const agora = carteira.length && wallet ? [retrato(wallet)] : [];
+    return origem(hist, live, months, start, 365, { carteira: separaPicos([...carteira, ...agora], (h) => h.total).ok, fin, itens: cfg.finance, respostas: cfg.movCarteira });
+  }, [hist, live, months, start, carteira, wallet, fin, cfg.finance, cfg.movCarteira]);
   return (
     <div className="pat-part cg">
       {o && o.dias >= MIN_DIAS ? <>
         {o.salto && <Aviso salto={o.salto} />}
+        <Movimentos movs={o.movs} />
         <div className="pat-2col">
           <DeOnde o={o} />
           <Vale o={o} fin={fin} />
@@ -44,8 +53,9 @@ export default function Crescimento({ hist, live, months, setup, fin, start, rob
       {start && <p className="cg-desde">A conta começa em {dia(start)}. <button type="button" onClick={() => void comecar(null)}>Usar todo o histórico</button></p>}
       <Chega ini={live.net - (live.byGroup.bens ?? 0)} months={months} temMeta={!!setup.accounts?.length} />
       {robos && <Robos r={robos} fin={fin} />}
-      <Note>Imóveis e veículos ficam fora, porque o valor deles é informado por você. &quot;O dinheiro rendeu&quot; soma a variação diária dos investimentos e os lançamentos da categoria Rendimentos.
-        Uma mudança grande demais para um dia conta como dinheiro que entrou ou saiu. &quot;Você guardou&quot; é o resto: o que sobrou, dívida paga e cadastros novos.
+      <Note>Imóveis e veículos ficam fora, porque o valor deles é informado por você. Em cada investimento: rendeu = valor de hoje − valor no começo − o que você colocou + o que você tirou. Ações, FIIs, Tesouro e cripto usam a quantidade e o preço de cada dia; o cofrinho usa os lançamentos ligados e a conferência com o banco.
+        Juros e proventos lançados em Rendimentos entram; aluguel conta como dinheiro guardado. A carteira cripto é medida em dólar, e a variação do dólar aparece separada. Um movimento muito pequeno da carteira (até US$ 5 ou 0,3% dela) conta como juro ou taxa.
+        &quot;Você guardou&quot; é o resto: o que sobrou, dívida paga e cadastros novos.
         CDI, IPCA e dólar vêm do Banco Central; o IPCA do mês ainda não divulgado usa a média de 12 meses. Tudo antes do imposto. Passado não garante futuro. Não é recomendação de investimento.</Note>
     </div>
   );
@@ -65,18 +75,47 @@ function Aviso({ salto }: { salto: NonNullable<Origem["salto"]> }) {
   );
 }
 
+// Movimento da carteira que o site nao soube explicar: a pessoa responde com um toque. Os de menos de 2 dias esperam, porque leitura errada volta sozinha
+async function responder(l: Mov[], r: "dinheiro" | "resultado" | null) {
+  try {
+    guardWrite();
+    await setDoc(doc(db(), P("config/main")), { movCarteira: r ? Object.fromEntries(l.map((m) => [m.dia, { v: Math.round(m.v * 100) / 100, r }])) : deleteField() }, { merge: true });
+  } catch (e) { void tell(`Não salvou: ${e instanceof Error ? e.message : String(e)}`); }
+}
+function Movimentos({ movs }: { movs: Mov[] }) {
+  const hoje = dayBR(Date.now()), l = movs.filter((m) => !m.r && diasEntre(m.dia, hoje) >= 2), dadas = movs.filter((m) => m.fonte === "resposta").length;
+  if (!l.length) return dadas ? <p className="cg-desde">Você explicou {dadas} {dadas === 1 ? "movimento" : "movimentos"} da carteira. <button type="button" onClick={() => void responder([], null)}>Responder de novo</button></p> : null;
+  return (
+    <div className="cg-aviso cg-mov" role="status">
+      <p><b>{l.length === 1 ? "Um movimento da carteira" : `${l.length} movimentos da carteira`} para confirmar.</b> O site viu o valor mudar, mas não sabe o motivo.</p>
+      {l.slice(0, 4).map((m) => <div key={m.dia}><span>{dia(m.dia)}: {m.v > 0 ? "entraram" : "saíram"} <b>US$&nbsp;{fmt(Math.abs(m.v))}</b></span>
+        <span><Button size="sm" onClick={() => void responder([m], "dinheiro")}>{m.v > 0 ? "Coloquei dinheiro" : "Tirei dinheiro"}</Button><Button size="sm" onClick={() => void responder([m], "resultado")}>{m.v > 0 ? "Foi ganho" : "Foi perda"}</Button></span></div>)}
+      {l.length > 4 && <p>Mais {l.length - 4} depois destes.</p>}
+      {l.length > 1 && <button type="button" onClick={() => void responder(l, "dinheiro")}>Todos foram dinheiro que coloquei ou tirei</button>}
+    </div>
+  );
+}
+
 const periodo = (o: Origem) => (o.dias >= 360 ? "últimos 12 meses" : `desde ${dia(o.de)}`);
 
 function DeOnde({ o }: { o: Origem }) {
-  const tot = o.fim - o.ini, soma = Math.abs(o.guardou) + Math.abs(o.rendeu);
-  const parte = (v: number) => (o.guardou >= 0 && o.rendeu >= 0 && soma > 0.5 ? ` · ${fmt((v / soma) * 100)}%` : "");
+  const tot = o.fim - o.ini, conf = Math.abs(o.confirmar) > 0.5;
+  const partes = [
+    { id: "g", v: o.guardou, nome: o.guardou < 0 ? "Você usou" : "Você guardou" },
+    { id: "r", v: o.rendeu, nome: o.rendeu < 0 ? "Os investimentos caíram" : "O dinheiro rendeu" },
+    ...(o.carteira ? [{ id: "d", v: o.cambio, nome: o.cambio < 0 ? "O dólar caiu" : "O dólar subiu" }] : []),
+    ...(conf ? [{ id: "c", v: o.confirmar, nome: "A confirmar" }] : []),
+  ];
+  const soma = partes.reduce((s, p) => s + Math.abs(p.v), 0), positivo = partes.every((p) => p.v >= 0);
+  const k = (p: { id: string; v: number }) => (p.v < 0 && p.id !== "c" ? "menos" : p.id);
   return (
     <Section title="De onde veio a mudança" action={<span>{periodo(o)}</span>}><Card>
       <p className={`cg-num ${cor(Math.round(tot))}`}>{sinal(tot)}</p>
       <p className="cg-sub">de {brl(o.ini)} para {brl(o.fim)}, sem imóveis e veículos</p>
-      {soma > 0.5 && <div className="cg-barra" aria-hidden="true"><i className={o.guardou < 0 ? "menos" : "g"} style={{ flexGrow: Math.abs(o.guardou) / soma }} /><i className={o.rendeu < 0 ? "menos" : "r"} style={{ flexGrow: Math.abs(o.rendeu) / soma }} /></div>}
-      <div className="cg-lin"><span><i className={`cg-k ${o.guardou < 0 ? "menos" : "g"}`} />{o.guardou < 0 ? "Você usou" : "Você guardou"}</span><b>{brl(Math.abs(o.guardou))}{parte(o.guardou)}</b></div>
-      <div className="cg-lin"><span><i className={`cg-k ${o.rendeu < 0 ? "menos" : "r"}`} />{o.rendeu < 0 ? "Os investimentos caíram" : "O dinheiro rendeu"}</span><b>{brl(Math.abs(o.rendeu))}{parte(o.rendeu)}</b></div>
+      {soma > 0.5 && <div className="cg-barra" aria-hidden="true">{partes.map((p) => <i key={p.id} className={k(p)} style={{ flexGrow: Math.abs(p.v) / soma }} />)}</div>}
+      {partes.map((p) => <div key={p.id} className="cg-lin"><span><i className={`cg-k ${k(p)}`} />{p.nome}</span><b>{sinal(p.v)}{positivo && soma > 0.5 ? ` · ${fmt((p.v / soma) * 100)}%` : ""}</b></div>)}
+      {o.carteira && <p className="cg-obs">A carteira cripto é medida em dólar. &quot;{partes[2].nome}&quot; é só o efeito do câmbio sobre ela.</p>}
+      {o.estimadoAte && <p className="cg-obs">{diasEntre(o.estimadoAte, o.ate) > 0 ? `Até ${dia(o.estimadoAte)}` : "Por enquanto,"} a conta é aproximada, porque o site ainda não guardava a quantidade de cada investimento. Os próximos dias já entram com a conta exata.</p>}
     </Card></Section>
   );
 }
@@ -84,6 +123,7 @@ function DeOnde({ o }: { o: Origem }) {
 function Vale({ o, fin }: { o: Origem; fin: FinanceDoc | null }) {
   const ipca = ipcaPeriodo(fin, o.de, o.ate), cdi = cdiPeriodo(fin, o.de, o.ate);
   const falta = o.dias < MIN_PCT ? `Com ${MIN_PCT} dias de histórico dá para comparar. Faltam ${MIN_PCT - o.dias}.`
+    : Math.abs(o.confirmar) > 0.5 ? "Falta confirmar um movimento da carteira cripto. Se ele acabou de aparecer, o site espera 2 dias, porque leitura errada volta sozinha."
     : o.ret === null ? "Cadastre um investimento para comparar com a inflação e o CDI." : ipca === null || cdi === null ? "Faltam os índices do Banco Central. Toque em “Atualizar cotações”, em Investimentos." : null;
   if (falta) return <Section title="Está valendo a pena?"><Card><EmptyState title="Ainda não dá para comparar" text={falta} /></Card></Section>;
   const ret = o.ret!, real = (1 + ret) / (1 + ipca!) - 1, dif = Math.round((ret - cdi!) * 1000) / 1000;
@@ -95,6 +135,7 @@ function Vale({ o, fin }: { o: Origem; fin: FinanceDoc | null }) {
       <p className="cg-sub">{real >= 0 ? "acima da inflação: o dinheiro investido compra mais que antes" : "abaixo da inflação: o dinheiro investido compra menos que antes"}</p>
       {reg.map(([n, v, k]) => <div key={n} className="cg-reg"><div><span>{n}</span><b>{pct(v)}</b></div><div className="cg-tri"><i className={k} style={{ width: `${Math.max(0, (v / max) * 100)}%` }} /></div></div>)}
       <p className="cg-obs">{dif === 0 ? <b>Empatou com o CDI.</b> : <b className={cor(dif)}>Ficou {pts(dif)} {Math.abs(dif) < 0.0195 ? "ponto" : "pontos"} {dif > 0 ? "acima" : "abaixo"} do CDI.</b>} Antes do imposto.</p>
+      {o.carteira && o.retSemDolar !== null && <p className="cg-obs">Sem a variação do dólar, seus investimentos {Math.round(o.retSemDolar * 1000) < 0 ? <>teriam caído <b>{pct(Math.abs(o.retSemDolar))}</b></> : <>teriam rendido <b>{pct(o.retSemDolar)}</b></>} no período.</p>}
     </Card></Section>
   );
 }

@@ -23,6 +23,8 @@ export type AppConfig = {
   finance?: FinItem[];
   monthlyCost?: number; // gasto mensal em R$ (para dizer quantos meses a reserva cobre)
   nwStart?: string; // AAAA-MM-DD: grafico da evolucao do patrimonio comeca neste dia (dias antes ficam guardados, so nao aparecem)
+  // Crescimento: o que foi cada movimento da carteira que o site nao soube explicar (dia -> valor em dolar e resposta)
+  movCarteira?: Record<string, { v: number; r: "dinheiro" | "resultado" }>;
   crypto?: boolean; // membro: usa criptomoedas? (undefined = ainda nao respondeu; false = esconde toda a parte de cripto)
   // alocacao alvo definida pelo membro: % por classe (somam 100, fracoes 0-1) e a meta da reserva em meses de gasto (fora das %)
   target?: { pct: Record<string, number>; reserveMonths?: number };
@@ -154,7 +156,8 @@ export type WalletDoc = {
 
 // Documento wallet_history/{AAAA-MM-DD}: ultimo retrato do dia, para o grafico de evolucao
 // addr = carteiras lidas naquele dia (para marcar quando uma carteira entrou ou saiu da conta)
-export type WalletHistoryDoc = { t: number; total: number; byClass: Record<WalletItem["cls"], number>; addr?: string; byApp?: Record<string, number> }; // byApp: valor por protocolo, para achar a causa de um salto
+export type WalletHistoryDoc = { t: number; total: number; byClass: Record<WalletItem["cls"], number>; addr?: string; byApp?: Record<string, number>; q?: Record<string, [number, number]>; perp?: Record<string, [number, number]> };
+// byApp: valor por protocolo, para achar a causa de um salto. q = token: [quantidade, valor em dolar]; perp = moeda: [tamanho com sinal, preco]
 
 // Documento fichas/main: ficha de cada token (oferta, avaliacao, receita), gerada pelo servidor
 export type TokenFicha = {

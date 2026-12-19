@@ -24,3 +24,6 @@
 .cg-tab th, .cg-tab td { padding: 9px 0 9px 10px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; text-transform: none; letter-spacing: 0; } .cg-tab thead th { font-size: var(--fs-xs); color: var(--text-3); font-weight: 600; }
 .cg-tab th:first-child { padding-left: 0; text-align: left; white-space: normal; color: var(--text); } .cg-tab tbody th { font-size: var(--fs-md); font-weight: 600; } .cg-tab small { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--text-3); }
 @media (min-width: 900px) { .cg-cen b { font-size: 19px; } .cg-cen > div { padding: 10px 14px; } }
+.cg .d { background: var(--warn); } .cg .c { background: var(--text-3); }
+.cg-mov { align-items: stretch; flex-direction: column; } .cg-mov p { flex: none; } .cg-mov > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; } .cg-mov > div > span:last-child { display: flex; flex-wrap: wrap; gap: 8px; }
+.cg-mov > button { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; }

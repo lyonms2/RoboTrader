@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { db } from "@/lib/firebaseClient";
 import { P } from "@/lib/paths";
 import { GROUPS, compareCdi, dayBR, financeSummary, fotoDoSaldo, impliedCdiPct, irRate, tesouroOptions, type FinGroup, type FinRow, type Flow } from "@/lib/financeMath";
-import type { AppConfig, FinanceDoc, FinItem, FinKind, WalletDoc } from "@/lib/types";
+import type { AppConfig, FinanceDoc, FinItem, FinKind, WalletDoc, WalletHistoryDoc } from "@/lib/types";
 import { INVEST_CAT, goalStatus, type Goal, accountBalance, accountsOf, addMonths, dirOf, investFlows, monthLabel, monthOf, newId, todayBR, type Account, type Gasto, type GastosSetup, type MonthDoc } from "@/lib/gastos";
 import GastosCard, { guardWrite, AccountForm, AccountsPanel, FixoForm, monthSnapshot, saveSetup, PayableForm } from "./GastosCard";
 import CardsLoans, { type CardsEntry } from "./CardsLoans";
@@ -69,8 +69,8 @@ function SubTabs<T extends string>({ label, items, value, onChange }: { label: s
     </div>
   );
 }
-export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spend, debt, months, setup, view, onView, dono, nwHist, robos }: {
-  nwHist: NetWorthDoc[]; robos?: RobosCresc; // robos: so o dono, na propria conta
+export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spend, debt, months, setup, view, onView, dono, nwHist, carteira, robos }: {
+  nwHist: NetWorthDoc[]; carteira: WalletHistoryDoc[]; robos?: RobosCresc; // robos: so o dono, na propria conta
   dono?: boolean; // so o dono, na propria conta: filtro de acoes perenes
   cfg: AppConfig; fin: FinanceDoc | null; wallet: WalletDoc | null; onChanged: () => void; onQuotes?: () => Promise<void>;
   spend: { value: number; months: number } | null; // media de gastos
@@ -207,7 +207,7 @@ export default function FinanceCard({ cfg, fin, wallet, onChanged, onQuotes, spe
   const entrySheet = <EntrySheet entry={entry} onClose={() => setEntry(null)} months={months} setup={setup} />;
   if (sub === "compras") return <>{nav}<ShoppingList months={months} setup={setup} ipca12m={fin?.ipca12m ?? null} />{entrySheet}</>;
   if (sub === "cards" || sub === "loans" || sub === "recv") return <>{nav}<SubTabs label="Partes das dívidas" items={DIV_SUBS} value={sub as Sub} onChange={setSub} /><CardsLoans key={sub} part={sub} months={months} setup={setup} invest={items} entry={cardsEntry} setEntry={setCardsEntry} />{entrySheet}</>;
-  if (sub === "cresc") return <>{nav}<Crescimento hist={nwHist} live={netWorth(cfg, fin, wallet, months, setup)} months={months} setup={setup} fin={fin} start={cfg.nwStart ?? null} robos={robos} />{entrySheet}</>;
+  if (sub === "cresc") return <>{nav}<Crescimento hist={nwHist} live={netWorth(cfg, fin, wallet, months, setup)} months={months} setup={setup} fin={fin} cfg={cfg} wallet={wallet} carteira={carteira} robos={robos} />{entrySheet}</>;
   if (sub === "imoveis") return <>{nav}<BensPart items={items} rows={bemRows} fin={fin} edit={bemEdit} setEdit={setBemEdit} total={s.bens} onSave={upsert} onRemove={remove} />{entrySheet}</>;
   if (sub === "invest") return (
     <>{nav}<SubTabs label="Partes dos investimentos" items={INV_SUBS} value={invSub} onChange={setInvSub} /><InvestPart part={invSub} items={items} rows={rows} fin={fin} months={months} reserve={s.reserve} reserveMonths={s.reserveMonths}

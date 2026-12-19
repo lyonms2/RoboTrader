@@ -124,12 +124,12 @@ export function sampleDemo(member: boolean, kind: "normal" | "apertado" | "novo"
       { app: "Carteira", chain: "arbitrum", type: "wallet", symbol: "WBTC", name: "WBTC", qty: 0.0004, value: 20, cls: "BTC", maturity: null },
       { app: "Carteira", chain: "arbitrum", type: "wallet", symbol: "ETH", name: "ETH", qty: 0.003, value: 5, cls: "ETH", maturity: null },
     ] };
-  const totais = Array.from({ length: 20 }, (_, i) => (i === 18 ? 7061 : 1790 - i));
-  const histCarteira = !papelDemo ? [] : totais.map((v, i) => ({ t: ha(19 - i), total: v, byClass: usd(v), addr: ENDERECO_DEMO }));
+  const totais = Array.from({ length: 75 }, (_, i) => (i === 73 ? 7061 : (i < 44 ? 1580 : 1745) + i * 0.45)); // 45o dia: entraram US$ 165, para a tela perguntar
   const DIAS = 75; // patrimonio: 75 dias, com um dia de leitura errada da carteira
+  const histCarteira = !papelDemo ? [] : totais.map((v, i) => ({ t: ha(DIAS - 1 - i), total: v, byClass: usd(v), addr: ENDERECO_DEMO, ...(i > 59 ? { q: { USDC: [v - 25, v - 25] as [number, number], WBTC: [0.0004, 20] as [number, number], ETH: [0.003, 5] as [number, number] } } : {}) }));
   const nwHist: NetWorthDoc[] = !papelDemo ? [] : Array.from({ length: DIAS }, (_, i) => {
-    const k = i / (DIAS - 1), v = i === DIAS - 2 ? 7061 : 1700 + 78 * k, n = ha(DIAS - 1 - i);
-    const byGroup = { reserva: 5960 + 260 * k, conta: 700 + 360 * Math.floor(i / 25), rendafixa: 0, acoes: 9900 + 324 * k + 60 * Math.sin(i / 4), fiis: 2840 + 37 * k, outro: 3200, bens: 38000, cripto: 140, dolar: v * 5.6 - 140 };
+    const k = i / (DIAS - 1), v = totais[i], fx = 5.45 + 0.15 * k, n = ha(DIAS - 1 - i);
+    const byGroup = { reserva: 5960 + 260 * k, conta: 700 + 360 * Math.floor(i / 25), rendafixa: 0, acoes: 9900 + 324 * k + 60 * Math.sin(i / 4), fiis: 2840 + 37 * k, outro: 3200, bens: 38000, cripto: 25 * fx, dolar: (v - 25) * fx };
     const bens = Object.values(byGroup).reduce((a, b) => a + b, 0), dividas = 9600 - 480 * Math.floor(i / 30);
     return { t: n, day: new Date(n - 3 * 3_600_000).toISOString().slice(0, 10), bens, dividas, net: bens - dividas, byGroup };
   });

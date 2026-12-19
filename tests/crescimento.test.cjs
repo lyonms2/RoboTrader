@@ -31,9 +31,57 @@ h = [10000, 13000, 10000, 13000].map((v, i) => foto(i, { rendafixa: v }));
 eq('vai e volta', [C.origem(h, null, {}, null).rendeu, C.origem(h, null, {}, null).guardou], [0, 3000]);
 // acao que cai e proventos
 h = [foto(0, { acoes: 10000, conta: 0 }), foto(1, { acoes: 9700, conta: 80 })];
-o = C.origem(h, null, lanc(G(1, 80, 'receita', 'Rendimentos', { io: 'in' })), null);
+o = C.origem(h, null, lanc(G(1, 80, 'receita', 'Rendimentos', { io: 'in', desc: 'JUROS SOBRE CAPITAL' })), null);
 perto('queda mais provento', o.rendeu, -220);
 perto('provento nao e dinheiro guardado', o.guardou, 0);
+// aluguel na categoria Rendimentos: e dinheiro que entrou, nao rendimento dos investimentos
+h = [foto(0, { reserva: 10000, conta: 0 }), foto(1, { reserva: 10005, conta: 400 })];
+o = C.origem(h, null, lanc(G(1, 400, 'receita', 'Rendimentos', { io: 'in', desc: 'Aluguel' })), null);
+perto('aluguel nao rende', o.rendeu, 5); perto('aluguel e guardado', o.guardou, 400); perto('aluguel fora do retorno', o.ret, 0.0005, 1e-9);
+// trocar dolar por cripto na carteira
+o = C.origem([foto(0, { dolar: 9914, cripto: 56 }), foto(1, { dolar: 9722, cripto: 230 })], null, {}, null);
+eq('troca na carteira', [Math.round(o.rendeu), Math.round(o.guardou)], [-18, 0]);
+eq('deposito na carteira', C.origem([foto(0, { dolar: 9900 }), foto(1, { dolar: 10900 })], null, {}, null).rendeu, 0);
+// ---------- carteira em dolar ----------
+const cart = (i, stable, btc = 0, x = {}) => ({ t: D0 + i * 864e5, total: stable + btc, byClass: { stable, BTC: btc, ETH: 0, SOL: 0, outro: 0 }, addr: 'a', ...x });
+const fx0 = { at: 0, usdbrl: 5, cdi: { d: [], v: [] }, ipca12m: null, ipcaRef: null, tesouro: null, quotes: {}, errors: [], usd: { d: [dia(0), dia(1), dia(2)], v: [5, 5.1, 5.2] } };
+const wal = (cs, f, x = {}, m = {}) => C.origem(cs.map((c, i) => foto(i, { dolar: c.byClass.stable * f[i], cripto: c.byClass.BTC * f[i] })), null, m, null, 365, { carteira: cs, fin: fx0, ...x });
+const campos = (o) => [o.guardou, o.rendeu, o.cambio, o.confirmar].map(Math.round);
+// so o dolar mudou
+o = wal([cart(0, 1000), cart(1, 1000), cart(2, 1000)], [5, 5.1, 5.2]);
+eq('so cambio', campos(o), [0, 0, 200, 0]); perto('retorno com dolar', o.ret, 0.04, 1e-9); perto('retorno sem dolar', o.retSemDolar, 0, 1e-9); eq('dia sem quantidade', o.estimadoAte, dia(2));
+// deposito sem explicacao fica a confirmar; a resposta resolve
+const dep = [cart(0, 1000), cart(1, 1200), cart(2, 1200)];
+o = wal(dep, [5, 5.1, 5.2]); eq('a confirmar', campos(o), [0, 0, 220, 1020]); eq('movimento', o.movs, [{ dia: dia(1), v: 200, r: null, fonte: null }]);
+eq('resposta: dinheiro', campos(wal(dep, [5, 5.1, 5.2], { respostas: { [dia(1)]: { v: 200, r: 'dinheiro' } } })), [1020, 0, 220, 0]);
+eq('resposta: ganho', campos(wal(dep, [5, 5.1, 5.2], { respostas: { [dia(1)]: { v: 200, r: 'resultado' } } })), [0, 1020, 220, 0]);
+eq('resposta de outro valor nao vale', campos(wal(dep, [5, 5.1, 5.2], { respostas: { [dia(1)]: { v: 60, r: 'resultado' } } }))[3], 1020);
+eq('compra de cripto lancada', wal(dep, [5, 5.1, 5.2], {}, lanc(G(0, 1030, 'neutro', 'Compra de cripto', { io: 'out' }))).movs[0].fonte, 'lancamento');
+eq('venda lancada nao explica entrada', wal(dep, [5, 5.1, 5.2], {}, lanc(G(0, 1030, 'neutro', 'Venda de cripto', { io: 'in' }))).movs[0].fonte, null);
+eq('retirada', campos(wal([cart(0, 1000), cart(1, 800), cart(2, 800)], [5, 5, 5]))[3], -1000);
+// leitura que pula e volta, e carteira nova cadastrada
+eq('pula e volta', campos(wal([cart(0, 1800), cart(1, 1855), cart(2, 1801)], [5, 5, 5])), [0, 5, 0, 0]);
+eq('carteira cadastrada', campos(wal([cart(0, 1000), cart(1, 3000, 0, { addr: 'a,b' }), cart(2, 3000, 0, { addr: 'a,b' })], [5, 5, 5])), [10000, 0, 0, 0]);
+// com quantidades: preco e troca nao sao movimento, retirada pequena aparece
+const Q = (i, us, n, p, x = {}) => cart(i, us, n * p, { q: { USDC: [us, us], ...(n ? { BTC: [n, n * p] } : {}) }, ...x });
+const dc = (a, b) => { const x = C.diasCarteira([a, b])[0]; return [Math.round(x.y), Math.round(x.mov), x.exato]; };
+eq('preco', dc(Q(0, 1000, 0.01, 50000), Q(1, 1000, 0.01, 40000)), [-100, 0, true]);
+eq('troca', dc(Q(0, 1000, 0, 50000), Q(1, 499, 0.01, 50000)), [-1, 0, true]);
+eq('retirada com preco caindo', dc(Q(0, 1000, 0.01, 50000), Q(1, 940, 0.01, 45000)), [-50, -60, true]);
+eq('posicao na Lighter', dc(Q(0, 1000, 0, 1, { perp: { BTC: [-0.01, 50000] } }), Q(1, 1100, 0, 1, { perp: { BTC: [-0.01, 40000] } })), [100, 0, true]);
+// ---------- papeis com quantidade ----------
+const pap = (i, q, p, c, x = {}) => foto(i, { acoes: q * p, ...x }, 0, { itens: q ? { p1: { g: 'acoes', q, p, c } } : {} });
+const ori = (h, itens = [{ id: 'p1', kind: 'acao', name: 'X' }]) => { const o = C.origem(h, null, {}, null, 365, { itens }); return [Math.round(o.guardou), Math.round(o.rendeu), o.estimadoAte]; };
+eq('acao que subiu 20% num dia', ori([pap(0, 100, 10, 9), pap(1, 100, 12, 9)]), [0, 200, null]);
+eq('comprou mais: vale o preco pago', ori([pap(0, 100, 10, 10), pap(1, 200, 12, 10.5)]), [1100, 300, null]);
+eq('vendeu parte', ori([pap(0, 100, 10, 9), pap(1, 60, 11, 9)]), [-440, 100, null]);
+eq('desdobramento', ori([pap(0, 100, 10, 9), pap(1, 200, 5.1, 4.5)]), [0, 20, null]);
+eq('papel novo comprado no periodo', ori([pap(0, 0, 0, 0), pap(1, 100, 11, 10)], [{ id: 'p1', kind: 'acao', name: 'X', since: D0 + 864e5 }]), [1000, 100, null]);
+eq('papel antigo cadastrado agora', ori([pap(0, 0, 0, 0), pap(1, 100, 11, 5)], [{ id: 'p1', kind: 'acao', name: 'X', since: D0 - 400 * 864e5 }]), [1100, 0, null]);
+// cofrinho: aporte lancado no dia seguinte e diferenca da conferencia com o banco
+const cof = [{ id: 'i1', kind: 'caixa', reserva: true, name: 'C', checks: [{ d: dia(1), bank: 5020, est: 5010 }] }];
+perto('aporte lancado em outro dia', C.origem([foto(0, { reserva: 5000 }), foto(1, { reserva: 5653 })], null, lanc(G(0, 650, 'neutro', 'Investimento', { inv: 'i1', io: 'out' })), null, 365, { itens: cof }).rendeu, 3);
+perto('conferencia', C.origem([foto(0, { reserva: 5000 }), foto(1, { reserva: 5020 })], null, {}, null, 365, { itens: cof }).rendeu, 10);
 // bens fora; divida paga conta como guardado
 h = [foto(0, { conta: 1000, bens: 50000 }, 5000), foto(1, { conta: 1000, bens: 90000 }, 4000)];
 o = C.origem(h, null, {}, null);

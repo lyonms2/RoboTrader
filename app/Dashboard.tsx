@@ -2,7 +2,7 @@
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { collection, doc, documentId, getDoc, getDocs, limitToLast, onSnapshot, orderBy, query, setDoc, where } from "firebase/firestore";
 import { ask } from "./Dialog";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { auth, db, firebaseConfigured } from "@/lib/firebaseClient";
 import { P, memberBase, setDataBase, setReadOnly } from "@/lib/paths";
 import { effectiveConfig } from "@/lib/positions";
@@ -27,6 +27,7 @@ import { Overview } from "./dash/Overview";
 import type { Money } from "./planoData";
 import Swing from "./dash/Swing";
 import { separaPicos } from "@/lib/picos";
+import { sinalVencido } from "@/lib/robotStats";
 import DayTrade from "./dash/DayTrade";
 import QuatroHoras from "./dash/QuatroHoras";
 import type { DayTradeDoc } from "@/lib/daytrade";
@@ -294,6 +295,23 @@ export default function Dashboard({ demo }: { demo?: Demo }) {
       setBusy(false);
     }
   }
+
+  // O agendador pode demorar horas depois do fechamento das 21:00: com o site aberto, o dono busca o sinal novo sozinho,
+  // uma vez por fechamento (se falhar, o botao Atualizar continua la)
+  const buscou = useRef(0);
+  useEffect(() => {
+    if (demo || role !== "owner" || support || !latest.length) return;
+    const ver = () => {
+      const fechamento = Math.floor(Date.now() / 86_400_000);
+      if (document.visibilityState !== "visible" || busy || buscou.current === fechamento || !sinalVencido(latest.map((l) => l.state.t), Date.now())) return;
+      buscou.current = fechamento;
+      void refresh();
+    };
+    ver();
+    const id = setInterval(ver, 60_000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo, role, support, latest, busy]);
 
   // Posicao efetiva: lancamentos manuais + conta da Lighter (quando a importacao automatica esta ligada)
   const px = Object.fromEntries(SYMBOLS.map((s) => [s, priceOf(s, latest, prices)?.price ?? 0]));

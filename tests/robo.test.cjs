@@ -65,5 +65,13 @@ const cv = CR.curvaMoeda(cai, S.runStrategy(cai, S.DEFAULT_PARAMS), 7, vc);
 eq('curva com venda sobe na queda', cv.v[cv.v.length - 1] > cv.s[cv.s.length - 1], true);
 const ca = CR.curvaCarteira([{ symbol: 'A', curva: cv }, { symbol: 'B', curva: CR.curvaMoeda(cai, S.runStrategy(cai, S.DEFAULT_PARAMS)) }], { A: .5, B: .5 });
 eq('carteira sem venda numa moeda: sem a linha de teste', ca.v === undefined, true);
+// ---- sinal vencido: o candle de 18/12 fecha as 21:00 de 18/12 (00:00 UTC de 19/12) e vale ate as 21:00 de 19/12
+const RS = require(D + '/robotStats.js'), c18 = Date.UTC(2026, 11, 18), prox = Date.UTC(2026, 11, 20);
+eq('fecha 24 h depois de abrir', RS.fechouEm(c18), Date.UTC(2026, 11, 19));
+eq('vale ate o proximo fechamento', RS.sinalVencido([c18], prox - 1), false);
+eq('folga de 1 minuto', RS.sinalVencido([c18], prox + 59_000), false);
+eq('vencido depois do fechamento', RS.sinalVencido([c18], prox + 60_000), true);
+eq('uma moeda atrasada basta', RS.sinalVencido([c18 + 86400000, c18], prox + 60_000), true);
+eq('sem sinal nao vence', RS.sinalVencido([], prox), false);
 console.log(`robo: ${ok} certos, ${bad} falhas`);
 if (bad) process.exit(1);

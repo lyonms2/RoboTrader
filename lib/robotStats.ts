@@ -119,3 +119,8 @@ export function health(s: RobotStats, ref: Reference | null) {
   if (warn.length) return { level: "warn" as const, label: "Atenção", reasons: warn };
   return { level: "ok" as const, label: "Dentro do esperado", reasons: [] };
 }
+
+/** Quando fechou o candle do sinal (t = abertura, 00:00 UTC; fecha 24 h depois, 21:00 de Brasilia) */
+export const fechouEm = (t: number) => t + 86_400_000;
+/** Ja houve outro fechamento depois do sinal, com 1 minuto de folga para a vela nova aparecer na fonte de precos */
+export const sinalVencido = (ts: number[], agora: number) => ts.length > 0 && agora >= fechouEm(Math.min(...ts)) + 86_400_000 + 60_000;

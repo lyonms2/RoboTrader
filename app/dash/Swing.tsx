@@ -2,7 +2,7 @@
 // Robo swing: o que fazer no topo, as moedas em linhas (uma aberta por vez), um bloco de resultado e o resto recolhido
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { health, referenceOf } from "@/lib/robotStats";
+import { fechouEm, health, referenceOf, sinalVencido } from "@/lib/robotStats";
 import { decide, PARAMS_MOEDA, paramsDe, type Decision } from "@/lib/strategy";
 import { SYMBOLS, type AppConfig, type LatestDoc, type TradeDoc } from "@/lib/types";
 import { REGRA_VENDA, TESTE_VENDA_DESDE } from "@/lib/venda";
@@ -51,13 +51,16 @@ export default function Swing({ latest, cfg, trades, prices, study }: { latest: 
   const falta = DIA_MS - (agora % DIA_MS), hh = Math.floor(falta / 3_600_000), mm = Math.floor((falta % 3_600_000) / 60_000);
   const acoes = study ? [] : moedas.filter((m) => m.acao), dentro = moedas.filter((m) => m.dentro), sobras = study ? [] : moedas.filter((m) => m.sobra);
   const valor = sobras.reduce((s, m) => s + m.pos * m.cur.price, 0), mudam = study ? [] : moedas.filter((m) => m.muda);
+  const fechamento = new Date(fechouEm(Math.min(...latest.map((l) => l.state.t)))).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+  const vencido = sinalVencido(latest.map((l) => l.state.t), agora);
   const real = !study && trades.length > 0;
   return (
     <div className="pat-part dt sw">
       <div className="dv-hero">
-        <span>{study ? "Estudo educacional: onde a regra está" : "Sinal oficial do fechamento das 21h"}</span>
+        <span>{study ? `Estudo educacional: fechamento de ${fechamento}, 21h` : `Sinal oficial do fechamento de ${fechamento}, 21h`}</span>
         <b>{acoes.length ? acoes.map((m) => `${ACAO[m.d.kind] ?? ""} ${m.coin}`).join(" · ") : dentro.length ? `Comprado em ${juntar(dentro.map((m) => m.coin))}` : "Fora das três moedas"}</b>
-        <p>{study ? "" : acoes.length ? "Vale até o próximo fechamento. " : sobras.length ? "" : "Nada a fazer agora. "}Próximo fechamento em {hh}h{String(mm).padStart(2, "0")}.
+        {vencido && <p><b className="warn">Este sinal já venceu: houve outro fechamento às 21h, e o cálculo novo ainda não chegou.</b></p>}
+        <p>{study || vencido ? "" : acoes.length ? "Vale até o próximo fechamento. " : sobras.length ? "" : "Nada a fazer agora. "}Próximo fechamento em {hh}h{String(mm).padStart(2, "0")}.
           {mudam.length > 0 && <> Se o dia fechasse agora, o sinal mudaria em <b>{juntar(mudam.map((m) => m.coin))}</b>.</>}
           {sobras.length > 0 && <> {sobras.length === 1 ? "Há uma sobra" : "Há sobras"} de {juntar(sobras.map((m) => m.coin))} na carteira (US$&nbsp;{fmt(valor)}), que a regra manda vender.</>}</p>
       </div>
